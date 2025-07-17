@@ -1,0 +1,1816 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kontinue API",
+    "description": "API for Kontinue",
+    "contact": {
+      "name": "Kontinue Team",
+      "email": "hello@kontinue.com"
+    },
+    "license": {
+      "name": "AGPLv3",
+      "url": "https://opensource.org/license/agpl-v3",
+      "identifier": "AGPL-3.0-only"
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/projects": {
+      "post": {
+        "tags": [
+          "Project"
+        ],
+        "description": "Create a new project in a workspace. Only owner, admin, or projectManager can create. Automatically creates a default lane.",
+        "operationId": "create_project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The created project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions to create project"
+          }
+        }
+      }
+    },
+    "/projects/lanes": {
+      "post": {
+        "tags": [
+          "ProjectLane"
+        ],
+        "description": "Create a new project lane. Only owner, admin, or projectManager can create.",
+        "operationId": "create_project_lane",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectLaneCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The created project lane",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectLaneResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          }
+        }
+      }
+    },
+    "/projects/lanes/{sqid}": {
+      "get": {
+        "tags": [
+          "ProjectLane"
+        ],
+        "description": "Get a project lane by its short unique identifier.",
+        "operationId": "get_project_lane",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Project lane short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project lane details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectLaneResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project lane not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ProjectLane"
+        ],
+        "description": "Update a project lane by its short unique identifier. Only owner, admin, or projectManager can update.",
+        "operationId": "update_project_lane",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Project lane short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectLaneUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated project lane",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectLaneResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid lane id or no fields to update"
+          },
+          "403": {
+            "description": "Insufficient permissions to update project lane"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ProjectLane"
+        ],
+        "description": "Delete a project lane by its short unique identifier. Only owner or admin can delete. Moves all tasks to lane 0. Denies if only one lane exists.",
+        "operationId": "delete_project_lane",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Project lane short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Project lane deleted successfully"
+          },
+          "400": {
+            "description": "Invalid lane id or only one lane exists"
+          },
+          "403": {
+            "description": "Only owner or admin can delete project lane"
+          }
+        }
+      }
+    },
+    "/projects/lanes/{sqid}/move": {
+      "post": {
+        "tags": [
+          "ProjectLane"
+        ],
+        "description": "Move a project lane to a new order. Only owner, admin, or projectManager can move. Uses transaction for atomic reordering.",
+        "operationId": "move_project_lane",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Project lane short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectLaneMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The moved project lane",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectLaneResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid lane id or order"
+          },
+          "403": {
+            "description": "Insufficient permissions to move project lane"
+          }
+        }
+      }
+    },
+    "/projects/{sqid}": {
+      "get": {
+        "tags": [
+          "Project"
+        ],
+        "description": "Get a project by its short unique identifier.",
+        "operationId": "get_project",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Project short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Project"
+        ],
+        "description": "Update a project by its short unique identifier. Only owner, admin, or projectManager can update.",
+        "operationId": "update_project",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Project short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid project id or no fields to update"
+          },
+          "403": {
+            "description": "Insufficient permissions to update project"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Project"
+        ],
+        "description": "Delete a project by its short unique identifier. Only owner or admin can delete.",
+        "operationId": "delete_project",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Project short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Project deleted successfully"
+          },
+          "400": {
+            "description": "Invalid project id"
+          },
+          "403": {
+            "description": "Only owner or admin can delete project"
+          }
+        }
+      }
+    },
+    "/tasks": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Create a new task. Only owner, admin, or projectManager can create.",
+        "operationId": "create_task",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The created task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}": {
+      "put": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Update a task. Only owner, admin, projectManager, or assigned member can update.",
+        "operationId": "update_task",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task not found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Delete a task. Only owner, admin, or projectManager can delete.",
+        "operationId": "delete_task",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Task deleted"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task not found"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}/add_label": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Add a label to a task. Only owner, admin, or projectManager can add.",
+        "operationId": "add_label",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Label added"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task or label not found"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}/add_relation": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Add a subtask relation. Only owner, admin, or projectManager can add.",
+        "operationId": "add_relation",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Relation added"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task not found"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}/assign": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Assign a user to a task. Only owner, admin, or projectManager can assign.",
+        "operationId": "assign_task",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User assigned"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task or user not found"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}/move": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Move a task to another project/lane. Only owner, admin, or projectManager can move.",
+        "operationId": "move_task",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Task moved"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task, project, or lane not found"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}/remove_label": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Remove a label from a task. Only owner, admin, or projectManager can remove.",
+        "operationId": "remove_label",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Label removed"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task or label not found"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}/remove_relation": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Remove a subtask relation. Only owner, admin, or projectManager can remove.",
+        "operationId": "remove_relation",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Relation removed"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task not found"
+          }
+        }
+      }
+    },
+    "/tasks/{sqid}/unassign": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Unassign a user from a task. Only owner, admin, or projectManager can unassign.",
+        "operationId": "unassign_task",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignTaskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User unassigned"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Task or user not found"
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "summary": "Get current user info",
+        "description": "Returns the currently authenticated user's basic information.",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "Current user info",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserMeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/register": {
+      "post": {
+        "summary": "Register a new user",
+        "description": "Creates a new user account and returns the user info and access token.",
+        "operationId": "create_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRegisterResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{sqid}": {
+      "put": {
+        "summary": "Update current user",
+        "description": "Updates the current user's information. Only the authenticated user can update their own data.",
+        "operationId": "update_user",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "The SQID of the user to update",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserUpdateResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete current user",
+        "description": "Deletes the current user account. Only the authenticated user can delete their own account.",
+        "operationId": "delete_user",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "The SQID of the user to delete",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "User deleted"
+          }
+        }
+      }
+    },
+    "/workspaces": {
+      "get": {
+        "tags": [
+          "Workspace"
+        ],
+        "description": "Get all workspaces for the authenticated user.",
+        "operationId": "get_workspaces",
+        "responses": {
+          "200": {
+            "description": "List of workspaces for the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkspaceResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Workspace"
+        ],
+        "description": "Create a new workspace for the authenticated user.",
+        "operationId": "create_workspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The created workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{sqid}": {
+      "put": {
+        "tags": [
+          "Workspace"
+        ],
+        "description": "Update a workspace by its short unique identifier. Only Owner or Admin can update.",
+        "operationId": "update_workspace",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Workspace short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid workspace id or no fields to update"
+          },
+          "403": {
+            "description": "Insufficient permissions to update workspace"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workspace"
+        ],
+        "description": "Delete a workspace by its short unique identifier. Only Owner can delete.",
+        "operationId": "delete_workspace",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Workspace short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Workspace deleted successfully"
+          },
+          "400": {
+            "description": "Invalid workspace id"
+          },
+          "403": {
+            "description": "Only workspace owner can delete workspace"
+          }
+        }
+      }
+    },
+    "/workspaces/{sqid}/labels": {
+      "get": {
+        "tags": [
+          "Label"
+        ],
+        "description": "Get all labels for a workspace.",
+        "operationId": "get_labels",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Workspace short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of labels for the workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabelResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Label"
+        ],
+        "description": "Create a new label in a workspace.",
+        "operationId": "create_label",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Workspace short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The created label",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          }
+        }
+      }
+    },
+    "/workspaces/{sqid}/labels/{label_sqid}": {
+      "put": {
+        "tags": [
+          "Label"
+        ],
+        "description": "Update a label in a workspace.",
+        "operationId": "update_label",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Workspace short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label_sqid",
+            "in": "path",
+            "description": "Label short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated label",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or no fields to update"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Label"
+        ],
+        "description": "Delete a label in a workspace.",
+        "operationId": "delete_label",
+        "parameters": [
+          {
+            "name": "sqid",
+            "in": "path",
+            "description": "Workspace short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label_sqid",
+            "in": "path",
+            "description": "Label short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Label deleted successfully"
+          },
+          "400": {
+            "description": "Invalid id"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AssignTaskRequest": {
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "string"
+          }
+        }
+      },
+      "LabelCreateRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LabelRequest": {
+        "type": "object",
+        "required": [
+          "label_id"
+        ],
+        "properties": {
+          "label_id": {
+            "type": "string"
+          }
+        }
+      },
+      "LabelResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LabelUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MoveTaskRequest": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "project_lane_id"
+        ],
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "project_lane_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectCreateRequest": {
+        "type": "object",
+        "required": [
+          "wid",
+          "title",
+          "description",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wid": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectLaneCreateRequest": {
+        "type": "object",
+        "required": [
+          "project_id",
+          "wid",
+          "title",
+          "description",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wid": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectLaneMoveRequest": {
+        "type": "object",
+        "required": [
+          "new_order"
+        ],
+        "properties": {
+          "new_order": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ProjectLaneResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "wid",
+          "lane_order",
+          "title",
+          "description",
+          "color",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lane_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "wid": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectLaneUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ProjectResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "wid",
+          "title",
+          "description",
+          "color",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "wid": {
+            "type": "string"
+          }
+        }
+      },
+      "ProjectUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RelationRequest": {
+        "type": "object",
+        "required": [
+          "related_task_id"
+        ],
+        "properties": {
+          "related_task_id": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskCreateRequest": {
+        "type": "object",
+        "required": [
+          "wid",
+          "title",
+          "description",
+          "priority",
+          "start_date",
+          "end_date",
+          "project_id",
+          "project_lane_id"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "project_lane_id": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "wid": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "wid",
+          "title",
+          "description",
+          "completed",
+          "priority",
+          "start_date",
+          "end_date",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "completed": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "wid": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "completed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "priority": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UserMeResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "UserRegisterRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "UserRegisterResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "email_verified",
+          "current_workspace",
+          "created_at",
+          "updated_at",
+          "access_token"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current_workspace": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "email_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UserUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UserUpdateResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "updated_at"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WorkspaceCreateRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "WorkspaceResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WorkspaceUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

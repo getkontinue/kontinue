@@ -1,0 +1,20 @@
+{
+  "name": "@kontinue/ui",
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "@radix-ui/colors": "^3.0.0",
+    "bezier-easing": "^2.1.0",
+    "colorjs.io": "^0.5.2",
+    "react": "^19.1.0",
+    "react-native": "^0.80.1",
+    "react-native-reanimated": "^3.18.0",
+    "typescript": "^5"
+  },
+  "exports": {
+    "./components": "./src/components/index.ts",
+    "./theme": "./src/theme/index.ts"
+  }
+}

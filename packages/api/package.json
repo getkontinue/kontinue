@@ -1,0 +1,7 @@
+{
+  "name": "@kontinue/api",
+  "scripts": {
+    "start": "bacon run-long"
+  },
+  "type": "module"
+}
