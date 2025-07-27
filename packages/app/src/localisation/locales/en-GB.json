@@ -1,0 +1,19 @@
+{
+  "auth.enter-name": "Max Mustermann",
+  "auth.enter-password": "Enter password",
+  "auth.name": "Name",
+  "auth.password": "Password",
+  "auth.register": "Register",
+  "auth.repeat-password": "Repeat password",
+  "auth.sign-in": "Sign in",
+  "auth.username": "Username",
+  "generic.continue": "Continue",
+  "generic.email": "Email",
+  "host.cloud": "Kontinue Cloud",
+  "host.hosted-instance": "Hosted Instance",
+  "workspace.create-and-continue": "Create and continue",
+  "workspace.create-first.enter-name": "Enter a workspace name",
+  "workspace.create-first.message1": "Just one more step, to use continue all your projects and tasks will be located in a workspace.",
+  "workspace.create-first.message2": "Enter any workspace name to finish the setup.",
+  "workspace.create-first.no-workspaces-yet": "No workspaces yet"
+}

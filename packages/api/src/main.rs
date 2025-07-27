@@ -3,18 +3,21 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use axum::extract::MatchedPath;
+use axum::http::HeaderValue;
 use axum_client_ip::ClientIpSource;
 use config::Config;
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 
-use sqids::Sqids;
 use tokio_postgres::NoTls;
 use tower_http::compression::CompressionLayer;
+use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 use tracing::info_span;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 
+pub mod ext;
+pub use ext::*;
 mod middlewares;
 mod routes;
 mod schemas;
@@ -26,23 +29,9 @@ use crate::schemas::Schema;
 #[derive(Debug)]
 struct IDError;
 
-struct IDManager {
-    sqids: Sqids,
-    constant: u32,
-}
-
-impl IDManager {
-    fn encode(&self, id: i32) -> Result<String, sqids::Error> {
-        self.sqids.encode(&[id as u64, self.constant.into()])
-    }
-
-    fn decode(&self, id: &str) -> Result<i32, IDError> {
-        let decoded = self.sqids.decode(id);
-        if let Some(first) = decoded.first() {
-            Ok(*first as i32)
-        } else {
-            Err(IDError)
-        }
+impl std::fmt::Display for IDError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Invalid ID format")
     }
 }
 
@@ -50,7 +39,6 @@ impl IDManager {
 pub struct SharedState {
     db: Arc<Pool>,
     settings: Arc<Config>,
-    id_manager: Arc<IDManager>,
 }
 
 #[tokio::main]
@@ -76,23 +64,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         )
         .init();
-
-    let sqids_alphabet = settings
-        .get_string("sqids.alphabet")
-        .unwrap_or_else(|_| "abcdefghijklmopq0123456789".to_string());
-    let sqids_constant = settings.get_int("sqids.constant").unwrap_or(999);
-    let sqids_min_length = settings.get_int("sqids.minLength").unwrap_or(8);
-
-    let sqids = Sqids::builder()
-        .alphabet(sqids_alphabet.chars().collect())
-        .min_length(sqids_min_length as u8)
-        .build()
-        .expect("Failed to create Sqids instance");
-
-    let id_manager = IDManager {
-        sqids,
-        constant: sqids_constant as u32,
-    };
 
     let postgres_host = settings
         .get_string("postgres.host")
@@ -132,8 +103,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db.execute("DROP TABLE IF EXISTS project_lanes", &[])
             .await?;
         db.execute("DROP TABLE IF EXISTS projects", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS plugins", &[]).await?;
         db.execute("DROP TABLE IF EXISTS labels", &[]).await?;
+        db.execute("DROP TABLE IF EXISTS jobs", &[]).await?;
         db.execute("DROP TABLE IF EXISTS workspaces", &[]).await?;
     }
 
@@ -141,13 +112,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let db = pool.get().await?;
     db.execute(&schemas::Workspace::table_definition(), &[])
         .await?;
+    db.execute(&schemas::Job::table_definition(), &[]).await?;
     db.execute(&schemas::User::table_definition(), &[]).await?;
     db.execute(&schemas::Task::table_definition(), &[]).await?;
     db.execute(&schemas::Project::table_definition(), &[])
         .await?;
     db.execute(&schemas::ProjectLane::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::Plugin::table_definition(), &[])
         .await?;
     db.execute(&schemas::Label::table_definition(), &[]).await?;
 
@@ -179,8 +149,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = SharedState {
         db: Arc::new(pool),
         settings: Arc::new(settings),
-        id_manager: Arc::new(id_manager),
     };
+
+    let cors_origin = state
+        .settings
+        .get_string("server.corsOrigin")
+        .unwrap_or_else(|_| "http://localhost:8081".to_string());
 
     let (router, mut api): (axum::Router, OpenApi) = OpenApiRouter::new()
         .nest("/users", users::get_routes(&state))
@@ -189,6 +163,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nest("/tasks", tasks::get_routes(&state))
         .layer(ClientIpSource::ConnectInfo.into_extension())
         .layer(CompressionLayer::new())
+        .layer(
+            CorsLayer::new()
+                .allow_credentials(true)
+                .allow_headers(tower_http::cors::AllowHeaders::mirror_request())
+                .allow_methods(tower_http::cors::AllowMethods::mirror_request())
+                .allow_origin(cors_origin.parse::<HeaderValue>().unwrap()),
+        )
         .layer(
             TraceLayer::new_for_http().make_span_with(|request: &axum::http::Request<_>| {
                 let matched_path = request

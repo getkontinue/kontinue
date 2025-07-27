@@ -1,12 +1,13 @@
 use crate::schemas::{Schema, create_table};
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 #[derive(utoipa::ToSchema, serde::Serialize)]
 pub struct UserRole {
-    pub wid: i32,
-    pub user_id: i32,
-    pub id: i32,
-    pub role: String,
+    pub wid: Uuid,
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub role: String, // "owner", "admin", "projectManager", "member"
     pub assigned_at: DateTime<Utc>,
 }
 
@@ -17,12 +18,12 @@ impl Schema for UserRole {
             vec![
                 (
                     "wid",
-                    "INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
                 ),
-                ("id", "INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY"),
+                ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 (
                     "user_id",
-                    "INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE",
                 ),
                 ("role", "TEXT NOT NULL"),
                 ("assigned_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),

@@ -41,7 +41,6 @@ src
 │   ├── project_route.rs
 │   ├── task_route.rs
 │   ├── user_route.rs
-│   ├── plugin_route.rs
 │   └── workspace_route.rs
 ├── middlewares
 │   ├── mod.rs
@@ -51,7 +50,6 @@ src
 │   ├── label_schema.rs
 │   ├── task_schema.rs
 │   ├── user_schema.rs
-│   ├── plugin_schema.rs
 │   ├── project_schema.rs
 │   ├── project_lane_schema.rs
 │   ├── user_schema.rs
@@ -79,12 +77,11 @@ users
   workspaces
     projects
       project_lanes
-        tasks
-          task_labels
-          task_user_assignments
-          task_task_relations
+      tasks
+        task_labels
+        task_user_assignments
+        task_task_relations
     labels
-    plugins
   user_sessions
   user_roles
 ```
@@ -118,9 +115,6 @@ Any route that requires authentication has to be extended by the `auth` middlewa
 - User management, such as updating and deleting the current users.
 - User session management, such as creating and deleting user sessions.
 
-**plugin_route.rs**:
-- Plugin management, such as installing, updating, and removing plugins.
-
 ### Middlewares
 All middleware functions are defined in the `middlewares` directory. Each file contains a specific middleware.
 
@@ -128,8 +122,6 @@ The `auth` middleware is defined in `middlewares/auth.rs` and requires user auth
 
 ### Schemas
 All data schemas are defined in the `schemas` directory. Each file contains a specific schema. The `relations` subdirectory contains files that define relationships between different schemas (such as `project_task_relation.rs`) or provides additional one-to-many information about schemas (such as `user_session_relation.rs`).
-
-For obfuscation, database identifiers are never returned directly by the API, instead they are encoded in a `sqid` (short unique identifier) format.
 
 ### Utils
 All utility functions are defined in the `utils` directory. This includes error handling and token management utilities.
@@ -150,7 +142,6 @@ Completely avoid unnecessary comments. Use clear and descriptive variable names.
 Every route handler should follow these guidelines:
 - Use `State(state): State<SharedState>` to access shared state.
 - Use `Extension(user): Extension<SessionUser>` to access the authenticated user. (if `auth` or `maybe_auth` middleware is applied)
-- Use `axum::extract::Path(sqid): axum::extract::Path<String>` to extract the path parameter. `sqid` is the most likely identifier used in the API, but it can be replaced with any other identifier as needed.
 
 Every route should have well defined request and response types, in the following we will refer to them as `_RequestBodyType_` and `_RequestResponseType_`, but they should be replaced with names that fit the context of the route
 - Use `Json(payload): Json<_RequestBodyType_>` to extract the request body as JSON.
@@ -159,10 +150,10 @@ Every route should have well defined request and response types, in the followin
 To automatically generate API documentation, use the `utoipa` crate:
 - Add `#[utoipa::path(...)]` attributes to each route function, specifying:
   - `method` (HTTP method, e.g., get, post, put, delete)
-  - `path` (endpoint path, e.g., "/{sqid}", do not include the base path)
+  - `path` (endpoint path, e.g., "/{id}", do not include the base path)
   - `tags` (e.g., tag = "Workspace")
   - `description` (short summary of the endpoint)
-  - `params` (for all path or query parameters, e.g., ("sqid" = String, Path, description = "Workspace short unique identifier"))
+  - `params` (for all path or query parameters, e.g., ("id" = Uuid, Path, description = "Workspace short unique identifier"))
   - `request_body` (for POST/PUT/PATCH endpoints, e.g., request_body = WorkspaceCreateRequest)
   - `responses` (status, body type, and description, e.g., (status = 200, body = WorkspaceResponse, description = "Workspace details"))
 
@@ -170,11 +161,11 @@ Example:
 ```rust
 #[utoipa::path(
     get,
-    path = "/{sqid}",
+    path = "/{id}",
     tags("Workspace"),
     description = "Get a workspace by its short unique identifier.",
     params(
-        ("sqid" = String, Path, description = "Workspace short unique identifier")
+        ("id" = Uuid, Path, description = "Workspace short unique identifier")
     ),
     responses(
         (status = 200, body = WorkspaceResponse, description = "Workspace details"),

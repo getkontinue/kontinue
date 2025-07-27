@@ -1,4 +1,3 @@
-mod plugin_route;
 mod project_route;
 mod task_route;
 mod user_route;
@@ -18,8 +17,4 @@ pub mod workspaces {
 
 pub mod projects {
     pub use super::project_route::*;
-}
-
-pub mod plugins {
-    pub use super::plugin_route::*;
 }

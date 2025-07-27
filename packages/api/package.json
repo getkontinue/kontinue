@@ -3,5 +3,11 @@
   "scripts": {
     "start": "bacon run-long"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "@react-native-community/netinfo": "^11.4.1",
+    "@tanstack/query-async-storage-persister": "^5.83.0",
+    "@tanstack/react-query-persist-client": "^5.83.0"
+  }
 }

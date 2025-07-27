@@ -3,18 +3,42 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
+use uuid::Uuid;
 
 use crate::{
     SharedState,
-    middlewares::{self, auth::SessionUser},
+    ext::row_ext::RowExt,
+    middlewares::{
+        self,
+        auth::{OptWidSessionUser, SessionUser},
+    },
     utils::errors::AppError,
 };
 
+pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
+    OpenApiRouter::new()
+        .merge(
+            OpenApiRouter::new()
+                .routes(routes!(create_workspace))
+                .route_layer(from_fn_with_state(state.clone(), middlewares::auth_opt_wid)),
+        )
+        .merge(
+            OpenApiRouter::new()
+                .routes(routes!(get_workspaces))
+                .routes(routes!(update_workspace))
+                .routes(routes!(delete_workspace))
+                .routes(routes!(get_labels))
+                .routes(routes!(create_label))
+                .routes(routes!(update_label))
+                .routes(routes!(delete_label))
+                .route_layer(from_fn_with_state(state.clone(), middlewares::auth)),
+        )
+}
+
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct WorkspaceResponse {
-    pub id: String,
+    pub id: Uuid,
     pub name: String,
-    pub description: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -35,22 +59,23 @@ async fn get_workspaces(
     let db = state.db.get().await.unwrap();
     let rows = db
         .query(
-            "SELECT id, name, description, created_at, updated_at FROM workspaces WHERE user_id = $1",
+            "SELECT id, name, created_at, updated_at FROM workspaces WHERE user_id = $1",
             &[&user.id],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to query workspaces"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to query workspaces: {e}");
+            AppError::InternalServerError("Failed to query workspaces")
+        })?;
     let mut workspaces = Vec::new();
     for row in rows {
-        let id = row.get::<&str, i32>("id");
-        let sqid = state
-            .id_manager
-            .encode(id)
-            .map_err(|_| AppError::InternalServerError("Failed to encode workspace ID"))?;
+        let id = row.get_uuid("id").map_err(|_| {
+            tracing::error!("Failed to get workspace ID");
+            AppError::InternalServerError("Failed to get workspace ID")
+        })?;
         workspaces.push(WorkspaceResponse {
-            id: sqid,
+            id,
             name: row.get("name"),
-            description: row.get("description"),
             created_at: row.get("created_at"),
             updated_at: row.get("updated_at"),
         });
@@ -60,8 +85,8 @@ async fn get_workspaces(
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct WorkspaceCreateRequest {
+    pub id: Option<Uuid>,
     pub name: String,
-    pub description: Option<String>,
 }
 
 #[utoipa::path(
@@ -75,27 +100,59 @@ pub struct WorkspaceCreateRequest {
     )
 )]
 async fn create_workspace(
-    Extension(user): Extension<SessionUser>,
+    Extension(user): Extension<OptWidSessionUser>,
     State(state): State<SharedState>,
     Json(payload): Json<WorkspaceCreateRequest>,
 ) -> Result<Json<WorkspaceResponse>, AppError> {
-    let db = state.db.get().await.unwrap();
-    let row = db
+    let mut db = state.db.get().await.unwrap();
+
+    let id = payload.id.unwrap_or_else(Uuid::new_v4);
+
+    let tx = db.transaction().await.map_err(|e| {
+        tracing::error!("Failed to start transaction: {e}");
+        AppError::InternalServerError("Failed to start transaction")
+    })?;
+
+    let row = tx
         .query_one(
-            "INSERT INTO workspaces (name, description, user_id) VALUES ($1, $2, $3) RETURNING id, name, description, created_at, updated_at",
-            &[&payload.name, &payload.description, &user.id],
+            "INSERT INTO workspaces (id, name) VALUES ($1, $2) RETURNING id, name, created_at, updated_at",
+            &[&id, &payload.name],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to create workspace"))?;
-    let id = row.get::<&str, i32>("id");
-    let sqid = state
-        .id_manager
-        .encode(id)
-        .map_err(|_| AppError::InternalServerError("Failed to encode workspace ID"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to create workspace: {e}");
+            AppError::InternalServerError("Failed to create workspace")
+        })?;
+
+    let wid = row.get("id");
+    tx.query(
+        "INSERT INTO user_roles (wid, user_id, role, assigned_at) VALUES ($1, $2, 'owner', NOW())",
+        &[&wid, &user.id],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to assign owner role: {e}");
+        AppError::InternalServerError("Failed to assign owner role")
+    })?;
+
+    tx.query(
+        "UPDATE users SET current_workspace = $1 WHERE id = $2",
+        &[&wid, &user.id],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to update user's current workspace: {e}");
+        AppError::InternalServerError("Failed to update user's current workspace")
+    })?;
+
+    tx.commit().await.map_err(|e| {
+        tracing::error!("Failed to commit transaction: {e}");
+        AppError::InternalServerError("Failed to commit transaction")
+    })?;
+
     Ok(Json(WorkspaceResponse {
-        id: sqid,
+        id: wid,
         name: row.get("name"),
-        description: row.get("description"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     }))
@@ -104,16 +161,15 @@ async fn create_workspace(
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct WorkspaceUpdateRequest {
     pub name: Option<String>,
-    pub description: Option<String>,
 }
 
 #[utoipa::path(
     put,
-    path = "/{sqid}",
+    path = "/{id}",
     tag = "Workspace",
     description = "Update a workspace by its short unique identifier. Only Owner or Admin can update.",
     params(
-        ("sqid" = String, Path, description = "Workspace short unique identifier")
+        ("id" = Uuid, Path, description = "Workspace short unique identifier")
     ),
     request_body = WorkspaceUpdateRequest,
     responses(
@@ -125,14 +181,10 @@ pub struct WorkspaceUpdateRequest {
 async fn update_workspace(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<WorkspaceUpdateRequest>,
 ) -> Result<Json<WorkspaceResponse>, AppError> {
     let db = state.db.get().await.unwrap();
-    let id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid workspace id"))?;
     let roles = user.roles.get(&id);
     match roles {
         Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
@@ -150,32 +202,23 @@ async fn update_workspace(
         params.push(name);
         idx += 1;
     }
-    if let Some(description) = &payload.description {
-        sets.push(format!("description = ${idx}"));
-        params.push(description);
-        idx += 1;
-    }
     if sets.is_empty() {
         return Err(AppError::BadRequest("No fields to update"));
     }
     let query = format!(
-        "UPDATE workspaces SET {} WHERE id = ${} RETURNING id, name, description, created_at, updated_at",
+        "UPDATE workspaces SET {} WHERE id = ${} RETURNING id, name, created_at, updated_at",
         sets.join(", "),
         idx
     );
     params.push(&id);
-    let row = db
-        .query_one(&query, &params)
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to update workspace"))?;
-    let sqid = state
-        .id_manager
-        .encode(row.get::<&str, i32>("id"))
-        .map_err(|_| AppError::InternalServerError("Failed to encode workspace ID"))?;
+    let row = db.query_one(&query, &params).await.map_err(|e| {
+        tracing::error!("Failed to update workspace: {e}");
+        AppError::InternalServerError("Failed to update workspace")
+    })?;
+
     Ok(Json(WorkspaceResponse {
-        id: sqid,
+        id,
         name: row.get("name"),
-        description: row.get("description"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     }))
@@ -183,11 +226,11 @@ async fn update_workspace(
 
 #[utoipa::path(
     delete,
-    path = "/{sqid}",
+    path = "/{id}",
     tag = "Workspace",
     description = "Delete a workspace by its short unique identifier. Only Owner can delete.",
     params(
-        ("sqid" = String, Path, description = "Workspace short unique identifier")
+        ("id" = Uuid, Path, description = "Workspace short unique identifier")
     ),
     responses(
         (status = 204, description = "Workspace deleted successfully"),
@@ -198,13 +241,9 @@ async fn update_workspace(
 async fn delete_workspace(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> Result<(), AppError> {
     let db = state.db.get().await.unwrap();
-    let id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid workspace id"))?;
     let roles = user.roles.get(&id);
     match roles {
         Some(roles) if roles.iter().any(|r| r == "owner") => {}
@@ -216,13 +255,16 @@ async fn delete_workspace(
     }
     db.execute("DELETE FROM workspaces WHERE id = $1", &[&id])
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to delete workspace"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to delete workspace: {e}");
+            AppError::InternalServerError("Failed to delete workspace")
+        })?;
     Ok(())
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct LabelResponse {
-    pub id: String,
+    pub id: Uuid,
     pub name: String,
     pub color: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -243,42 +285,41 @@ pub struct LabelUpdateRequest {
 
 #[utoipa::path(
     get,
-    path = "/{sqid}/labels",
+    path = "/{id}/labels",
     tag = "Label",
     description = "Get all labels for a workspace.",
-    params(("sqid" = String, Path, description = "Workspace short unique identifier")),
+    params(("id" = Uuid, Path, description = "Workspace unique identifier")),
     responses((status = 200, body = [LabelResponse], description = "List of labels for the workspace"))
 )]
 async fn get_labels(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> Result<Json<Vec<LabelResponse>>, AppError> {
     let db = state.db.get().await.unwrap();
-    let wid = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid workspace id"))?;
-    // Only allow users with access to the workspace
-    if !user.roles.contains_key(&wid) {
+
+    if !user.roles.contains_key(&id) {
         return Err(AppError::Forbidden("No access to workspace"));
     }
     let rows = db
         .query(
             "SELECT id, name, color, created_at, updated_at FROM labels WHERE wid = $1",
-            &[&wid],
+            &[&id],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to query labels"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to query labels: {e}");
+            AppError::InternalServerError("Failed to query labels")
+        })?;
     let mut labels = Vec::new();
     for row in rows {
-        let id = row.get::<&str, i32>("id");
-        let sqid = state
-            .id_manager
-            .encode(id)
-            .map_err(|_| AppError::InternalServerError("Failed to encode label ID"))?;
+        let label_id = row.get_uuid("id").map_err(|_| {
+            tracing::error!("Failed to get label ID");
+            AppError::InternalServerError("Failed to get label ID")
+        })?;
+
         labels.push(LabelResponse {
-            id: sqid,
+            id: label_id,
             name: row.get("name"),
             color: row.get("color"),
             created_at: row.get("created_at"),
@@ -290,25 +331,22 @@ async fn get_labels(
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/labels",
+    path = "/{id}/labels",
     tag = "Label",
     description = "Create a new label in a workspace.",
-    params(("sqid" = String, Path, description = "Workspace short unique identifier")),
+    params(("id" = Uuid, Path, description = "Workspace unique identifier")),
     request_body = LabelCreateRequest,
     responses((status = 201, body = LabelResponse, description = "The created label"), (status = 403, description = "Insufficient permissions"))
 )]
 async fn create_label(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<LabelCreateRequest>,
 ) -> Result<Json<LabelResponse>, AppError> {
     let db = state.db.get().await.unwrap();
-    let wid = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid workspace id"))?;
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&id);
     match roles {
         Some(roles)
             if roles
@@ -323,17 +361,20 @@ async fn create_label(
     let row = db
         .query_one(
             "INSERT INTO labels (name, color, wid) VALUES ($1, $2, $3) RETURNING id, name, color, created_at, updated_at",
-            &[&payload.name, &payload.color, &wid],
+            &[&payload.name, &payload.color, &id],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to create label"))?;
-    let id = row.get::<&str, i32>("id");
-    let sqid = state
-        .id_manager
-        .encode(id)
-        .map_err(|_| AppError::InternalServerError("Failed to encode label ID"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to create label: {e}");
+            AppError::InternalServerError("Failed to create label")
+        })?;
+    let label_id = row.get_uuid("id").map_err(|_| {
+        tracing::error!("Failed to get label ID");
+        AppError::InternalServerError("Failed to get label ID")
+    })?;
+
     Ok(Json(LabelResponse {
-        id: sqid,
+        id: label_id,
         name: row.get("name"),
         color: row.get("color"),
         created_at: row.get("created_at"),
@@ -343,12 +384,12 @@ async fn create_label(
 
 #[utoipa::path(
     put,
-    path = "/{sqid}/labels/{label_sqid}",
+    path = "/{id}/labels/{label_id}",
     tag = "Label",
     description = "Update a label in a workspace.",
     params(
-        ("sqid" = String, Path, description = "Workspace short unique identifier"),
-        ("label_sqid" = String, Path, description = "Label short unique identifier")
+        ("id" = Uuid, Path, description = "Workspace unique identifier"),
+        ("label_id" = Uuid, Path, description = "Label unique identifier")
     ),
     request_body = LabelUpdateRequest,
     responses((status = 200, body = LabelResponse, description = "The updated label"), (status = 403, description = "Insufficient permissions"), (status = 400, description = "Invalid id or no fields to update"))
@@ -356,19 +397,11 @@ async fn create_label(
 async fn update_label(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path((sqid, label_sqid)): axum::extract::Path<(String, String)>,
+    axum::extract::Path((id, label_id)): axum::extract::Path<(Uuid, Uuid)>,
     Json(payload): Json<LabelUpdateRequest>,
 ) -> Result<Json<LabelResponse>, AppError> {
     let db = state.db.get().await.unwrap();
-    let wid = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid workspace id"))?;
-    let lid = state
-        .id_manager
-        .decode(&label_sqid)
-        .map_err(|_| AppError::BadRequest("Invalid label id"))?;
-    let roles = user.roles.get(&wid);
+    let roles = user.roles.get(&id);
     match roles {
         Some(roles)
             if roles
@@ -402,18 +435,15 @@ async fn update_label(
         idx,
         idx + 1
     );
-    params.push(&lid);
-    params.push(&wid);
-    let row = db
-        .query_one(&query, &params)
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to update label"))?;
-    let sqid = state
-        .id_manager
-        .encode(row.get::<&str, i32>("id"))
-        .map_err(|_| AppError::InternalServerError("Failed to encode label ID"))?;
+    params.push(&label_id);
+    params.push(&id);
+    let row = db.query_one(&query, &params).await.map_err(|e| {
+        tracing::error!("Failed to update label: {e}");
+        AppError::InternalServerError("Failed to update label")
+    })?;
+
     Ok(Json(LabelResponse {
-        id: sqid,
+        id: label_id,
         name: row.get("name"),
         color: row.get("color"),
         created_at: row.get("created_at"),
@@ -423,30 +453,23 @@ async fn update_label(
 
 #[utoipa::path(
     delete,
-    path = "/{sqid}/labels/{label_sqid}",
+    path = "/{id}/labels/{label_id}",
     tag = "Label",
     description = "Delete a label in a workspace.",
     params(
-        ("sqid" = String, Path, description = "Workspace short unique identifier"),
-        ("label_sqid" = String, Path, description = "Label short unique identifier")
+        ("id" = Uuid, Path, description = "Workspace unique identifier"),
+        ("label_id" = Uuid, Path, description = "Label unique identifier")
     ),
     responses((status = 204, description = "Label deleted successfully"), (status = 403, description = "Insufficient permissions"), (status = 400, description = "Invalid id"))
 )]
 async fn delete_label(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path((sqid, label_sqid)): axum::extract::Path<(String, String)>,
+    axum::extract::Path((id, label_id)): axum::extract::Path<(Uuid, Uuid)>,
 ) -> Result<(), AppError> {
     let db = state.db.get().await.unwrap();
-    let wid = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid workspace id"))?;
-    let lid = state
-        .id_manager
-        .decode(&label_sqid)
-        .map_err(|_| AppError::BadRequest("Invalid label id"))?;
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&id);
     match roles {
         Some(roles)
             if roles
@@ -460,22 +483,12 @@ async fn delete_label(
     }
     db.execute(
         "DELETE FROM labels WHERE id = $1 AND wid = $2",
-        &[&lid, &wid],
+        &[&label_id, &id],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to delete label"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to delete label: {e}");
+        AppError::InternalServerError("Failed to delete label")
+    })?;
     Ok(())
-}
-
-pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
-    OpenApiRouter::new()
-        .routes(routes!(get_workspaces))
-        .routes(routes!(create_workspace))
-        .routes(routes!(update_workspace))
-        .routes(routes!(delete_workspace))
-        .routes(routes!(get_labels))
-        .routes(routes!(create_label))
-        .routes(routes!(update_label))
-        .routes(routes!(delete_label))
-        .route_layer(from_fn_with_state(state.clone(), middlewares::auth))
 }

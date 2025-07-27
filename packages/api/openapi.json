@@ -83,7 +83,7 @@
         }
       }
     },
-    "/projects/lanes/{sqid}": {
+    "/projects/lanes/{id}": {
       "get": {
         "tags": [
           "ProjectLane"
@@ -92,12 +92,13 @@
         "operationId": "get_project_lane",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Project lane short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -125,12 +126,13 @@
         "operationId": "update_project_lane",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Project lane short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -171,12 +173,13 @@
         "operationId": "delete_project_lane",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Project lane short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -193,7 +196,7 @@
         }
       }
     },
-    "/projects/lanes/{sqid}/move": {
+    "/projects/lanes/{id}/move": {
       "post": {
         "tags": [
           "ProjectLane"
@@ -202,12 +205,13 @@
         "operationId": "move_project_lane",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Project lane short unique identifier",
+            "description": "Project lane unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -241,7 +245,7 @@
         }
       }
     },
-    "/projects/{sqid}": {
+    "/projects/{id}": {
       "get": {
         "tags": [
           "Project"
@@ -250,12 +254,13 @@
         "operationId": "get_project",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Project short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -283,12 +288,13 @@
         "operationId": "update_project",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Project short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -329,12 +335,13 @@
         "operationId": "delete_project",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Project short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -352,6 +359,28 @@
       }
     },
     "/tasks": {
+      "get": {
+        "tags": [
+          "Task"
+        ],
+        "description": "List all tasks in the current workspace.",
+        "operationId": "list_tasks",
+        "responses": {
+          "200": {
+            "description": "List of tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "Task"
@@ -385,7 +414,41 @@
         }
       }
     },
-    "/tasks/{sqid}": {
+    "/tasks/{id}": {
+      "get": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Get a task by ID.",
+        "operationId": "get_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Task short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found"
+          }
+        }
+      },
       "put": {
         "tags": [
           "Task"
@@ -394,12 +457,13 @@
         "operationId": "update_task",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Task short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -440,12 +504,13 @@
         "operationId": "delete_task",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Task short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -462,7 +527,7 @@
         }
       }
     },
-    "/tasks/{sqid}/add_label": {
+    "/tasks/{id}/add_label": {
       "post": {
         "tags": [
           "Task"
@@ -471,12 +536,13 @@
         "operationId": "add_label",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Task short unique identifier",
+            "description": "Task unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -503,7 +569,7 @@
         }
       }
     },
-    "/tasks/{sqid}/add_relation": {
+    "/tasks/{id}/add_relation": {
       "post": {
         "tags": [
           "Task"
@@ -512,12 +578,13 @@
         "operationId": "add_relation",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Task short unique identifier",
+            "description": "Task unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -544,7 +611,7 @@
         }
       }
     },
-    "/tasks/{sqid}/assign": {
+    "/tasks/{id}/assign": {
       "post": {
         "tags": [
           "Task"
@@ -553,12 +620,13 @@
         "operationId": "assign_task",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Task short unique identifier",
+            "description": "Task unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -585,21 +653,22 @@
         }
       }
     },
-    "/tasks/{sqid}/move": {
+    "/tasks/{id}/move": {
       "post": {
         "tags": [
           "Task"
         ],
-        "description": "Move a task to another project/lane. Only owner, admin, or projectManager can move.",
+        "description": "Change task order",
         "operationId": "move_task",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Task short unique identifier",
+            "description": "Task unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -626,7 +695,7 @@
         }
       }
     },
-    "/tasks/{sqid}/remove_label": {
+    "/tasks/{id}/remove_label": {
       "post": {
         "tags": [
           "Task"
@@ -635,12 +704,13 @@
         "operationId": "remove_label",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Task short unique identifier",
+            "description": "Task unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -667,7 +737,7 @@
         }
       }
     },
-    "/tasks/{sqid}/remove_relation": {
+    "/tasks/{id}/remove_relation": {
       "post": {
         "tags": [
           "Task"
@@ -676,12 +746,13 @@
         "operationId": "remove_relation",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Task short unique identifier",
+            "description": "Task unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -708,7 +779,7 @@
         }
       }
     },
-    "/tasks/{sqid}/unassign": {
+    "/tasks/{id}/unassign": {
       "post": {
         "tags": [
           "Task"
@@ -717,12 +788,13 @@
         "operationId": "unassign_task",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Task short unique identifier",
+            "description": "Task unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -797,19 +869,64 @@
         }
       }
     },
-    "/users/{sqid}": {
+    "/users/signin": {
+      "post": {
+        "summary": "Sign in user",
+        "description": "Authenticates a user and returns user info and access token.",
+        "operationId": "signin_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User signed in in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserLoginResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials"
+          }
+        }
+      }
+    },
+    "/users/signout": {
+      "post": {
+        "summary": "Sign out user",
+        "description": "Removes the current session and unsets the kontinue_token cookie.",
+        "operationId": "signout_user",
+        "responses": {
+          "204": {
+            "description": "User signed out"
+          }
+        }
+      }
+    },
+    "/users/{id}": {
       "put": {
         "summary": "Update current user",
         "description": "Updates the current user's information. Only the authenticated user can update their own data.",
         "operationId": "update_user",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "The SQID of the user to update",
+            "description": "The ID of the user to update",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -842,12 +959,13 @@
         "operationId": "delete_user",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "The SQID of the user to delete",
+            "description": "The ID of the user to delete",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -911,7 +1029,7 @@
         }
       }
     },
-    "/workspaces/{sqid}": {
+    "/workspaces/{id}": {
       "put": {
         "tags": [
           "Workspace"
@@ -920,12 +1038,13 @@
         "operationId": "update_workspace",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Workspace short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -966,12 +1085,13 @@
         "operationId": "delete_workspace",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
             "description": "Workspace short unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -988,7 +1108,7 @@
         }
       }
     },
-    "/workspaces/{sqid}/labels": {
+    "/workspaces/{id}/labels": {
       "get": {
         "tags": [
           "Label"
@@ -997,12 +1117,13 @@
         "operationId": "get_labels",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Workspace short unique identifier",
+            "description": "Workspace unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1030,12 +1151,13 @@
         "operationId": "create_label",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Workspace short unique identifier",
+            "description": "Workspace unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1066,7 +1188,7 @@
         }
       }
     },
-    "/workspaces/{sqid}/labels/{label_sqid}": {
+    "/workspaces/{id}/labels/{label_id}": {
       "put": {
         "tags": [
           "Label"
@@ -1075,21 +1197,23 @@
         "operationId": "update_label",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Workspace short unique identifier",
+            "description": "Workspace unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
-            "name": "label_sqid",
+            "name": "label_id",
             "in": "path",
-            "description": "Label short unique identifier",
+            "description": "Label unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1130,21 +1254,23 @@
         "operationId": "delete_label",
         "parameters": [
           {
-            "name": "sqid",
+            "name": "id",
             "in": "path",
-            "description": "Workspace short unique identifier",
+            "description": "Workspace unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
-            "name": "label_sqid",
+            "name": "label_id",
             "in": "path",
-            "description": "Label short unique identifier",
+            "description": "Label unique identifier",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -1171,7 +1297,8 @@
         ],
         "properties": {
           "user_id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -1223,7 +1350,8 @@
             "format": "date-time"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -1254,15 +1382,17 @@
       "MoveTaskRequest": {
         "type": "object",
         "required": [
-          "project_id",
-          "project_lane_id"
+          "to_index",
+          "from_index"
         ],
         "properties": {
-          "project_id": {
-            "type": "string"
+          "from_index": {
+            "type": "integer",
+            "format": "int32"
           },
-          "project_lane_id": {
-            "type": "string"
+          "to_index": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1285,7 +1415,8 @@
             "type": "string"
           },
           "wid": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -1306,13 +1437,15 @@
             "type": "string"
           },
           "project_id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "title": {
             "type": "string"
           },
           "wid": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -1353,14 +1486,16 @@
             "type": "string"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "lane_order": {
             "type": "integer",
             "format": "int32"
           },
           "project_id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "title": {
             "type": "string"
@@ -1370,7 +1505,8 @@
             "format": "date-time"
           },
           "wid": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -1420,7 +1556,8 @@
             "type": "string"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "title": {
             "type": "string"
@@ -1430,7 +1567,8 @@
             "format": "date-time"
           },
           "wid": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -1464,48 +1602,32 @@
         ],
         "properties": {
           "related_task_id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
       "TaskCreateRequest": {
         "type": "object",
         "required": [
-          "wid",
-          "title",
-          "description",
-          "priority",
-          "start_date",
-          "end_date",
-          "project_id",
-          "project_lane_id"
+          "title"
         ],
         "properties": {
-          "description": {
-            "type": "string"
-          },
-          "end_date": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "priority": {
-            "type": "integer",
-            "format": "int32"
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "project_id": {
-            "type": "string"
-          },
-          "project_lane_id": {
-            "type": "string"
-          },
-          "start_date": {
-            "type": "string",
-            "format": "date-time"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "title": {
-            "type": "string"
-          },
-          "wid": {
             "type": "string"
           }
         }
@@ -1519,8 +1641,7 @@
           "description",
           "completed",
           "priority",
-          "start_date",
-          "end_date",
+          "task_order",
           "created_at",
           "updated_at"
         ],
@@ -1536,19 +1657,29 @@
             "type": "string"
           },
           "end_date": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "priority": {
-            "type": "integer",
-            "format": "int32"
+            "type": "string"
           },
           "start_date": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
+          },
+          "task_order": {
+            "type": "integer",
+            "format": "int32"
           },
           "title": {
             "type": "string"
@@ -1558,7 +1689,8 @@
             "format": "date-time"
           },
           "wid": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -1577,6 +1709,7 @@
               "null"
             ]
           },
+          "description_json": {},
           "end_date": {
             "type": [
               "string",
@@ -1586,10 +1719,9 @@
           },
           "priority": {
             "type": [
-              "integer",
+              "string",
               "null"
-            ],
-            "format": "int32"
+            ]
           },
           "start_date": {
             "type": [
@@ -1606,6 +1738,79 @@
           }
         }
       },
+      "UserLoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "UserLoginResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "email_verified",
+          "created_at",
+          "updated_at",
+          "access_token"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current_workspace": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "email_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "UserMeResponse": {
         "type": "object",
         "required": [
@@ -1614,11 +1819,19 @@
           "email"
         ],
         "properties": {
+          "current_workspace": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "email": {
             "type": "string"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -1651,7 +1864,6 @@
           "name",
           "email",
           "email_verified",
-          "current_workspace",
           "created_at",
           "updated_at",
           "access_token"
@@ -1671,8 +1883,11 @@
             "format": "date-time"
           },
           "current_workspace": {
-            "type": "integer",
-            "format": "int32"
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "email": {
             "type": "string"
@@ -1688,7 +1903,8 @@
             "format": "date-time"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -1735,7 +1951,8 @@
             "type": "string"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -1752,11 +1969,12 @@
           "name"
         ],
         "properties": {
-          "description": {
+          "id": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -1776,14 +1994,9 @@
             "type": "string",
             "format": "date-time"
           },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "id": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
           "name": {
             "type": "string"
@@ -1797,12 +2010,6 @@
       "WorkspaceUpdateRequest": {
         "type": "object",
         "properties": {
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "name": {
             "type": [
               "string",

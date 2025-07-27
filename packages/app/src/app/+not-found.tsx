@@ -1,7 +1,8 @@
 import { StyleSheet, View } from "react-native"
 
-import { Text } from "@kontinue/ui/components"
 import { Link, Stack } from "expo-router"
+
+import { KText } from "@/components/ui"
 
 export default function NotFoundScreen() {
   return (
@@ -9,7 +10,7 @@ export default function NotFoundScreen() {
       <Stack.Screen options={{ title: "Oops!" }} />
       <View style={styles.container}>
         <Link href="/" style={styles.link}>
-          <Text>Go to home screen!</Text>
+          <KText>Go to home screen!</KText>
         </Link>
       </View>
     </>

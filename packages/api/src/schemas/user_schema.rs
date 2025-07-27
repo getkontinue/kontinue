@@ -1,13 +1,14 @@
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
 #[derive(utoipa::ToSchema, serde::Serialize)]
 pub struct User {
-    pub id: i32,
+    pub id: Uuid,
     pub name: String,
     pub email: String,
-    pub current_workspace: i32,
+    pub current_workspace: Uuid,
     pub email_verified: bool,
     pub email_verified_at: Option<DateTime<Utc>>,
     pub email_verification_token: Option<String>,
@@ -16,7 +17,6 @@ pub struct User {
     pub avatar: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-    pub last_seen_at: Option<DateTime<Utc>>,
 }
 
 impl Schema for User {
@@ -24,19 +24,21 @@ impl Schema for User {
         create_table(
             "users",
             vec![
-                ("id", "INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY"),
+                ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 ("name", "TEXT NOT NULL"),
                 ("email", "TEXT NOT NULL"),
                 ("email_verified", "BOOLEAN NOT NULL DEFAULT FALSE"),
                 ("email_verified_at", "TIMESTAMPTZ"),
                 ("email_verification_token", "TEXT"),
                 ("email_change_token", "TEXT"),
-                ("current_workspace", "INTEGER"),
+                (
+                    "current_workspace",
+                    "UUID REFERENCES workspaces(id) ON DELETE SET NULL",
+                ),
                 ("password", "TEXT NOT NULL"),
                 ("avatar", "TEXT"),
                 ("created_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
                 ("updated_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
-                ("last_seen_at", "TIMESTAMPTZ"),
             ],
         )
     }

@@ -1,0 +1,48 @@
+import { Image, type ImageStyle } from "expo-image"
+
+import { constants } from "@/theme/constants"
+
+export const iconMap = {
+  archive: require("@/assets/images/icons/Archive.png"),
+  box: require("@/assets/images/icons/Box.png"),
+  "chevron left": require("@/assets/images/icons/ChevronLeft.png"),
+  cloud: require("@/assets/images/icons/Cloud.png"),
+  home: require("@/assets/images/icons/Home.png"),
+  "plus square": require("@/assets/images/icons/PlusSquare.png"),
+  plus: require("@/assets/images/icons/Plus.png"),
+  server: require("@/assets/images/icons/Server.png"),
+  tablet: require("@/assets/images/icons/Tablet.png"),
+  user: require("@/assets/images/icons/User.png"),
+  search: require("@/assets/images/icons/Search.png"),
+  bell: require("@/assets/images/icons/Bell.png"),
+  check: require("@/assets/images/icons/Check.png"),
+  "check circle": require("@/assets/images/icons/CheckCircle.png"),
+  "arrow left": require("@/assets/images/icons/ArrowLeft.png"),
+  "arrow right": require("@/assets/images/icons/ArrowRight.png"),
+  "arrow up": require("@/assets/images/icons/ArrowUp.png"),
+  "arrow down": require("@/assets/images/icons/ArrowDown.png"),
+  "arrow left circle": require("@/assets/images/icons/ArrowLeftCircle.png"),
+  "arrow right circle": require("@/assets/images/icons/ArrowRightCircle.png"),
+  "arrow up circle": require("@/assets/images/icons/ArrowUpCircle.png"),
+  "arrow down circle": require("@/assets/images/icons/ArrowDownCircle.png"),
+  "bar chart": require("@/assets/images/icons/BarChart.png"),
+  filter: require("@/assets/images/icons/Filter.png"),
+  navigation: require("@/assets/images/icons/Navigation.png"),
+  play: require("@/assets/images/icons/Play.png"),
+  "plus circle": require("@/assets/images/icons/PlusCircle.png"),
+} as const
+
+export type IconName = keyof typeof iconMap
+
+export interface IconProps {
+  size?: "regular" | "slot"
+  name: IconName
+  style?: ImageStyle
+  color?: string
+}
+
+export function KIcon({ size = "regular", name, style, color }: IconProps) {
+  const pxSize = size === "slot" ? constants.spacing[5] : constants.spacing[6]
+
+  return <Image source={iconMap[name]} style={[{ width: pxSize, height: pxSize }, style]} tintColor={color} />
+}

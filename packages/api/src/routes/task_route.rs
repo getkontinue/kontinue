@@ -1,39 +1,141 @@
-use axum::{Extension, Json, extract::State, middleware::from_fn_with_state};
+use axum::{
+    Extension, Json,
+    extract::{Path, State},
+    middleware::from_fn_with_state,
+};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
+use uuid::Uuid;
 
 use crate::{
     SharedState,
     middlewares::{self, auth::SessionUser},
+    row_ext::RowExt,
     utils::errors::AppError,
 };
 
+pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
+    OpenApiRouter::new()
+        .routes(routes!(list_tasks))
+        .routes(routes!(get_task))
+        .routes(routes!(create_task))
+        .routes(routes!(update_task))
+        .routes(routes!(delete_task))
+        .routes(routes!(assign_task))
+        .routes(routes!(unassign_task))
+        .routes(routes!(add_label))
+        .routes(routes!(remove_label))
+        .routes(routes!(add_relation))
+        .routes(routes!(remove_relation))
+        .routes(routes!(move_task))
+        .route_layer(from_fn_with_state(state.clone(), middlewares::auth))
+}
+
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct TaskResponse {
-    pub id: String,
-    pub wid: String,
+    pub id: Uuid,
+    pub wid: Uuid,
     pub title: String,
     pub description: String,
     pub completed: bool,
-    pub priority: i8,
-    pub start_date: DateTime<Utc>,
-    pub end_date: DateTime<Utc>,
+    pub priority: String,
+    pub task_order: i32,
+    pub start_date: Option<DateTime<Utc>>,
+    pub end_date: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 
+#[utoipa::path(
+    get,
+    path = "/",
+    tag = "Task",
+    description = "List all tasks in the current workspace.",
+    responses((status = 200, body = [TaskResponse], description = "List of tasks"))
+)]
+async fn list_tasks(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+) -> Result<Json<Vec<TaskResponse>>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    let rows = db
+        .query(
+            "SELECT * FROM tasks WHERE wid = $1 ORDER BY task_order ASC",
+            &[&user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to list tasks: {e}");
+            AppError::InternalServerError("Failed to list tasks")
+        })?;
+    let mut tasks = Vec::with_capacity(rows.len());
+    for row in rows {
+        tasks.push(TaskResponse {
+            id: row.get("id"),
+            wid: user.wid,
+            title: row.get("title"),
+            task_order: row.get("task_order"),
+            description: row.get("description"),
+            completed: row.get("completed"),
+            priority: row.get("priority"),
+            start_date: row.get("start_date"),
+            end_date: row.get("end_date"),
+            created_at: row.get("created_at"),
+            updated_at: row.get("updated_at"),
+        });
+    }
+    Ok(Json(tasks))
+}
+
+#[utoipa::path(
+    get,
+    path = "/{id}",
+    tag = "Task",
+    params(("id" = Uuid, Path, description = "Task short unique identifier")),
+    description = "Get a task by ID.",
+    responses((status = 200, body = TaskResponse, description = "The requested task"), (status = 404, description = "Task not found"))
+)]
+async fn get_task(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<TaskResponse>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    let row = db
+        .query_one(
+            "SELECT * FROM tasks WHERE id = $1 AND wid = $2",
+            &[&id, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get task: {e}");
+            AppError::InternalServerError("Failed to get task")
+        })?;
+
+    Ok(Json(TaskResponse {
+        id: row.get("id"),
+        wid: user.wid,
+        title: row.get("title"),
+        description: row.get("description"),
+        completed: row.get("completed"),
+        priority: row.get("priority"),
+        task_order: row.get("task_order"),
+        start_date: row.get("start_date"),
+        end_date: row.get("end_date"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+    }))
+}
+
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct TaskCreateRequest {
-    pub wid: String,
+    pub id: Option<Uuid>,
     pub title: String,
-    pub description: String,
-    pub priority: i8,
-    pub start_date: DateTime<Utc>,
-    pub end_date: DateTime<Utc>,
-    pub project_id: String,
-    pub project_lane_id: String,
+    pub project_id: Option<Uuid>,
 }
 
 #[utoipa::path(
@@ -50,19 +152,8 @@ async fn create_task(
     Json(payload): Json<TaskCreateRequest>,
 ) -> Result<Json<TaskResponse>, AppError> {
     let mut db = state.db.get().await.unwrap();
-    let wid = state
-        .id_manager
-        .decode(&payload.wid)
-        .map_err(|_| AppError::BadRequest("Invalid workspace id"))?;
-    let project_id = state
-        .id_manager
-        .decode(&payload.project_id)
-        .map_err(|_| AppError::BadRequest("Invalid project id"))?;
-    let project_lane_id = state
-        .id_manager
-        .decode(&payload.project_lane_id)
-        .map_err(|_| AppError::BadRequest("Invalid lane id"))?;
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -74,59 +165,79 @@ async fn create_task(
             ));
         }
     }
-    let tx = db
-        .transaction()
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to start transaction"))?;
-    let row = tx
-        .query_one(
-            "INSERT INTO tasks (wid, title, description, completed, priority, start_date, end_date) VALUES ($1, $2, $3, false, $4, $5, $6) RETURNING id, wid, title, description, completed, priority, start_date, end_date, created_at, updated_at",
-            &[&wid, &payload.title, &payload.description, &payload.priority, &payload.start_date, &payload.end_date],
-        )
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to create task"))?;
-    let task_id = row.get::<&str, i32>("id");
-    // Insert into project_tasks with correct ordering
-    let max_project_order: Option<i32> = tx
-        .query_opt(
-            "SELECT MAX(project_order) FROM project_tasks WHERE project_id = $1",
-            &[&project_id],
-        )
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to get project order"))?
-        .and_then(|row| row.get(0));
-    let project_order = max_project_order.map_or(0, |o| o + 1);
-    let max_lane_order: Option<i32> = tx
-        .query_opt(
-            "SELECT MAX(project_lane_order) FROM project_tasks WHERE project_lane_id = $1",
-            &[&project_lane_id],
-        )
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to get lane order"))?
-        .and_then(|row| row.get(0));
-    let project_lane_order = max_lane_order.map_or(0, |o| o + 1);
-    tx.query_one(
-        "INSERT INTO project_tasks (wid, project_id, task_id, project_order, project_lane_id, project_lane_order, assigned_at, assigned_by) VALUES ($1, $2, $3, $4, $5, $6, NOW(), $7)",
-        &[&wid, &project_id, &task_id, &project_order, &project_lane_id, &project_lane_order, &user.id],
+
+    let tx = db.transaction().await.map_err(|e| {
+        tracing::error!("Failed to start transaction: {e}");
+        AppError::InternalServerError("Failed to start transaction")
+    })?;
+
+    tx.query(
+        "UPDATE tasks SET task_order = task_order + 1 WHERE wid = $1",
+        &[&user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to create project_task relation"))?;
-    tx.commit()
+    .map_err(|e| {
+        tracing::error!("Failed to update task order: {e}");
+        AppError::InternalServerError("Failed to update task order")
+    })?;
+
+    let task_id = payload.id.unwrap_or_else(Uuid::new_v4);
+    let row = tx
+        .query_one(
+            "INSERT INTO tasks (id, wid, title) VALUES ($1, $2, $3) RETURNING *",
+            &[&task_id, &user.wid, &payload.title],
+        )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to commit transaction"))?;
-    let sqid = state
-        .id_manager
-        .encode(task_id)
-        .map_err(|_| AppError::InternalServerError("Failed to encode task ID"))?;
-    let wid_sqid = state
-        .id_manager
-        .encode(row.get::<&str, i32>("wid"))
-        .map_err(|_| AppError::InternalServerError("Failed to encode workspace ID"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to create task: {e}");
+            AppError::InternalServerError("Failed to create task")
+        })?;
+
+    if let Some(project_id) = payload.project_id {
+        let project_lane_id = tx
+            .query_one(
+                "SELECT id FROM project_lanes WHERE project_id = $1 AND wid = $2 AND lane_order = 0",
+                &[&project_id, &user.wid],
+            )
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to get project lane: {e}");
+                AppError::InternalServerError("Failed to get project lane")
+            })?
+            .optional_int("id")
+            .map_err(|e| {
+                tracing::error!("Failed to get project lane ID: {e}");
+                AppError::InternalServerError("Failed to get project lane ID")
+            })?;
+
+        tx.execute("UPDATE project_tasks SET project_lane_order = project_lane_order + 1 WHERE project_lane_id = $1 AND wid = $2",
+            &[&project_lane_id, &user.wid]).await.map_err(|e| {
+                tracing::error!("Failed to update project task order: {e}");
+                AppError::InternalServerError("Failed to update project task order")
+            })?;
+
+        tx.execute(
+        "INSERT INTO project_tasks (wid, project_id, task_id, project_lane_id, project_lane_order, assigned_at, assigned_by) VALUES ($1, $2, $3, $4, 0, NOW(), $5)",
+        &[&user.wid, &project_id, &task_id, &project_lane_id, &user.id],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to create project_task relation: {e}");
+        AppError::InternalServerError("Failed to create project_task relation")
+    })?;
+    }
+
+    tx.commit().await.map_err(|e| {
+        tracing::error!("Failed to commit transaction: {e}");
+        AppError::InternalServerError("Failed to commit transaction")
+    })?;
+
     Ok(Json(TaskResponse {
-        id: sqid,
-        wid: wid_sqid,
+        id: task_id,
+        wid: user.wid,
         title: row.get("title"),
         description: row.get("description"),
+        task_order: 0,
         completed: row.get("completed"),
         priority: row.get("priority"),
         start_date: row.get("start_date"),
@@ -140,48 +251,40 @@ async fn create_task(
 pub struct TaskUpdateRequest {
     pub title: Option<String>,
     pub description: Option<String>,
+    pub description_json: Option<serde_json::Value>,
     pub completed: Option<bool>,
-    pub priority: Option<i8>,
+    pub priority: Option<String>,
     pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
 }
 
 #[utoipa::path(
     put,
-    path = "/{sqid}",
+    path = "/{id}",
     tag = "Task",
     description = "Update a task. Only owner, admin, projectManager, or assigned member can update.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task short unique identifier")),
     request_body = TaskUpdateRequest,
     responses((status = 200, body = TaskResponse, description = "The updated task"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
 )]
 async fn update_task(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<TaskUpdateRequest>,
 ) -> Result<Json<TaskResponse>, AppError> {
     let mut db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+    let roles = user.roles.get(&user.wid);
     let is_assigned: bool = db
         .query_opt(
-            "SELECT 1 FROM task_user_assignments WHERE task_id = $1 AND user_id = $2",
-            &[&task_id, &user.id],
+            "SELECT 1 FROM task_user_assignments WHERE task_id = $1 AND user_id = $2 AND wid = $3",
+            &[&id, &user.id, &user.wid],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to check assignment"))?
+        .map_err(|e| {
+            tracing::error!("Failed to check assignment: {e}");
+            AppError::InternalServerError("Failed to check assignment")
+        })?
         .is_some();
     match roles {
         Some(roles)
@@ -199,32 +302,46 @@ async fn update_task(
     let mut params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = vec![];
     let mut idx = 1;
     if let Some(title) = &payload.title {
-        sets.push(format!("title = ${}", idx));
+        sets.push(format!("title = ${idx}"));
         params.push(title);
         idx += 1;
     }
+
+    if (payload.description.is_some() && payload.description_json.is_none())
+        || (payload.description_json.is_some() && payload.description.is_none())
+    {
+        return Err(AppError::BadRequest(
+            "When updating description, you must provide both description and description_json or neither",
+        ));
+    }
     if let Some(description) = &payload.description {
-        sets.push(format!("description = ${}", idx));
+        sets.push(format!("description = ${idx}"));
         params.push(description);
         idx += 1;
     }
+    if let Some(description_json) = &payload.description_json {
+        sets.push(format!("description_json = ${idx}"));
+        params.push(description_json);
+        idx += 1;
+    }
+
     if let Some(completed) = &payload.completed {
-        sets.push(format!("completed = ${}", idx));
+        sets.push(format!("completed = ${idx}"));
         params.push(completed);
         idx += 1;
     }
     if let Some(priority) = &payload.priority {
-        sets.push(format!("priority = ${}", idx));
+        sets.push(format!("priority = ${idx}"));
         params.push(priority);
         idx += 1;
     }
     if let Some(start_date) = &payload.start_date {
-        sets.push(format!("start_date = ${}", idx));
+        sets.push(format!("start_date = ${idx}"));
         params.push(start_date);
         idx += 1;
     }
     if let Some(end_date) = &payload.end_date {
-        sets.push(format!("end_date = ${}", idx));
+        sets.push(format!("end_date = ${idx}"));
         params.push(end_date);
         idx += 1;
     }
@@ -232,32 +349,30 @@ async fn update_task(
         return Err(AppError::BadRequest("No fields to update"));
     }
     let set_clause = sets.join(", ");
-    let mut query = format!(
-        "UPDATE tasks SET {}, updated_at = NOW() WHERE id = ${} RETURNING id, wid, title, description, completed, priority, start_date, end_date, created_at, updated_at",
-        set_clause, idx
+
+    let query = format!(
+        "UPDATE tasks SET {}, updated_at = NOW() WHERE id = ${} AND wid = ${} RETURNING id, wid, title, description, completed, priority, start_date, end_date, created_at, updated_at",
+        set_clause,
+        idx,
+        idx + 1
     );
-    params.push(&task_id);
-    let row = db
-        .query_one(&query, &params)
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to update task"))?;
-    let sqid = state
-        .id_manager
-        .encode(row.get::<&str, i32>("id"))
-        .map_err(|_| AppError::InternalServerError("Failed to encode task ID"))?;
-    let wid_sqid = state
-        .id_manager
-        .encode(row.get::<&str, i32>("wid"))
-        .map_err(|_| AppError::InternalServerError("Failed to encode workspace ID"))?;
+    params.push(&id);
+    params.push(&user.wid);
+    let row = db.query_one(&query, &params).await.map_err(|e| {
+        tracing::error!("Failed to update task: {e}");
+        AppError::InternalServerError("Failed to update task")
+    })?;
+
     Ok(Json(TaskResponse {
-        id: sqid,
-        wid: wid_sqid,
+        id,
+        wid: user.wid,
         title: row.get("title"),
         description: row.get("description"),
         completed: row.get("completed"),
         priority: row.get("priority"),
         start_date: row.get("start_date"),
         end_date: row.get("end_date"),
+        task_order: row.get("task_order"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     }))
@@ -265,31 +380,19 @@ async fn update_task(
 
 #[utoipa::path(
     delete,
-    path = "/{sqid}",
+    path = "/{id}",
     tag = "Task",
     description = "Delete a task. Only owner, admin, or projectManager can delete.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task short unique identifier")),
     responses((status = 204, description = "Task deleted"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
 )]
 async fn delete_task(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let mut db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -301,78 +404,121 @@ async fn delete_task(
             ));
         }
     }
-    let tx = db
-        .transaction()
+    let tx = db.transaction().await.map_err(|e| {
+        tracing::error!("Failed to start transaction: {e}");
+        AppError::InternalServerError("Failed to start transaction")
+    })?;
+
+    let current_task = tx
+        .query_opt(
+            "SELECT * FROM tasks WHERE id = $1 AND wid = $2",
+            &[&id, &user.wid],
+        )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to start transaction"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to check task existence: {e}");
+            AppError::InternalServerError("Failed to check task existence")
+        })?
+        .ok_or(AppError::NotFound("Task not found"))?;
+
     tx.execute(
-        "DELETE FROM task_user_assignments WHERE task_id = $1",
-        &[&task_id],
+        "DELETE FROM task_user_assignments WHERE task_id = $1 AND wid = $2",
+        &[&id, &user.wid],
     )
     .await
     .ok();
     tx.execute(
-        "DELETE FROM task_label_relations WHERE task_id = $1",
-        &[&task_id],
+        "DELETE FROM task_label_relations WHERE task_id = $1 AND wid = $2",
+        &[&id, &user.wid],
     )
     .await
     .ok();
     tx.execute(
-        "DELETE FROM task_task_relations WHERE parent_task_id = $1 OR child_task_id = $1",
-        &[&task_id],
+        "DELETE FROM task_task_relations WHERE (parent_task_id = $1 OR child_task_id = $1) AND wid = $2",
+        &[&id, &user.wid],
     )
     .await
     .ok();
-    tx.execute("DELETE FROM project_tasks WHERE task_id = $1", &[&task_id])
+    tx.execute(
+        "DELETE FROM project_tasks WHERE task_id = $1 AND wid = $2",
+        &[&id, &user.wid],
+    )
+    .await
+    .ok();
+    tx.execute(
+        "DELETE FROM tasks WHERE id = $1 AND wid = $2",
+        &[&id, &user.wid],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to delete task: {e}");
+        AppError::InternalServerError("Failed to delete task")
+    })?;
+
+    let current_order = current_task.get_int("task_order").map_err(|e| {
+        tracing::error!("Failed to get task order: {e}");
+        AppError::InternalServerError("Failed to get task order")
+    })?;
+
+    tx.query(
+        "UPDATE tasks SET task_order = task_order - 1 WHERE wid = $1 AND task_order > $2",
+        &[&user.wid, &current_order],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to update task order: {e}");
+        AppError::InternalServerError("Failed to update task order")
+    })?;
+
+    if let Some(project_id) = current_task.optional_int("project_id").map_err(|e| {
+        tracing::error!("Failed to get project ID: {e}");
+        AppError::InternalServerError("Failed to get project ID")
+    })? {
+        let project_lane_order = current_task.get_int("project_lane_order").map_err(|e| {
+            tracing::error!("Failed to get project lane order: {e}");
+            AppError::InternalServerError("Failed to get project lane order")
+        })?;
+        tx.query(
+            "UPDATE project_tasks SET project_lane_order = project_lane_order - 1 WHERE project_id = $1 AND wid = $2 AND project_lane_order > $3",
+            &[&project_id, &user.wid, &project_lane_order],
+        )
         .await
-        .ok();
-    tx.execute("DELETE FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to delete task"))?;
-    tx.commit()
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to commit transaction"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to update project task order: {e}");
+            AppError::InternalServerError("Failed to update project task order")
+        })?;
+    }
+
+    tx.commit().await.map_err(|e| {
+        tracing::error!("Failed to commit transaction: {e}");
+        AppError::InternalServerError("Failed to commit transaction")
+    })?;
     Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct AssignTaskRequest {
-    pub user_id: String,
+    pub user_id: Uuid,
 }
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/assign",
+    path = "/{id}/assign",
     tag = "Task",
     description = "Assign a user to a task. Only owner, admin, or projectManager can assign.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task unique identifier")),
     request_body = AssignTaskRequest,
     responses((status = 200, description = "User assigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or user not found"))
 )]
 async fn assign_task(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<AssignTaskRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let assign_user_id = state
-        .id_manager
-        .decode(&payload.user_id)
-        .map_err(|_| AppError::BadRequest("Invalid user id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -385,55 +531,48 @@ async fn assign_task(
         }
     }
     let exists = db
-        .query_opt("SELECT 1 FROM users WHERE id = $1", &[&assign_user_id])
+        .query_opt(
+            "SELECT 1 FROM users WHERE id = $1 AND wid = $2",
+            &[&id, &user.wid],
+        )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to check user"))?
+        .map_err(|e| {
+            tracing::error!("Failed to check user: {e}");
+            AppError::InternalServerError("Failed to check user")
+        })?
         .is_some();
     if !exists {
         return Err(AppError::NotFound("User not found"));
     }
     db.execute(
-        "INSERT INTO task_user_assignments (task_id, user_id, assigned_at, assigned_by) VALUES ($1, $2, NOW(), $3) ON CONFLICT (task_id, user_id) DO NOTHING",
-        &[&task_id, &assign_user_id, &user.id],
+        "INSERT INTO task_user_assignments (task_id, user_id, wid, assigned_at, assigned_by) VALUES ($1, $2, $3, NOW(), $4) ON CONFLICT (task_id, user_id, wid) DO NOTHING",
+        &[&id, &payload.user_id, &user.wid, &user.id],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to assign user"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to assign user: {e}");
+        AppError::InternalServerError("Failed to assign user")
+    })?;
     Ok(axum::http::StatusCode::OK)
 }
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/unassign",
+    path = "/{id}/unassign",
     tag = "Task",
     description = "Unassign a user from a task. Only owner, admin, or projectManager can unassign.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task unique identifier")),
     request_body = AssignTaskRequest,
     responses((status = 200, description = "User unassigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or user not found"))
 )]
 async fn unassign_task(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<AssignTaskRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let unassign_user_id = state
-        .id_manager
-        .decode(&payload.user_id)
-        .map_err(|_| AppError::BadRequest("Invalid user id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -446,11 +585,14 @@ async fn unassign_task(
         }
     }
     db.execute(
-        "DELETE FROM task_user_assignments WHERE task_id = $1 AND user_id = $2",
-        &[&task_id, &unassign_user_id],
+        "DELETE FROM task_user_assignments WHERE task_id = $1 AND user_id = $2 AND wid = $3",
+        &[&id, &payload.user_id, &user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to unassign user"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to unassign user: {e}");
+        AppError::InternalServerError("Failed to unassign user")
+    })?;
     Ok(axum::http::StatusCode::OK)
 }
 
@@ -461,37 +603,22 @@ pub struct LabelRequest {
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/add_label",
+    path = "/{id}/add_label",
     tag = "Task",
     description = "Add a label to a task. Only owner, admin, or projectManager can add.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task unique identifier")),
     request_body = LabelRequest,
     responses((status = 200, description = "Label added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or label not found"))
 )]
 async fn add_label(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<LabelRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let label_id = state
-        .id_manager
-        .decode(&payload.label_id)
-        .map_err(|_| AppError::BadRequest("Invalid label id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -502,56 +629,49 @@ async fn add_label(
     let exists = db
         .query_opt(
             "SELECT 1 FROM labels WHERE id = $1 AND wid = $2",
-            &[&label_id, &wid],
+            &[&payload.label_id, &user.wid],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to check label"))?
+        .map_err(|e| {
+            tracing::error!("Failed to check label: {e}");
+            AppError::InternalServerError("Failed to check label")
+        })?
         .is_some();
     if !exists {
-        return Err(AppError::NotFound("Label not found"));
+        return Err(AppError::NotFound(
+            "Label not found or not in user's workspace",
+        ));
     }
     db.execute(
-        "INSERT INTO task_label_relations (task_id, label_id) VALUES ($1, $2) ON CONFLICT (task_id, label_id) DO NOTHING",
-        &[&task_id, &label_id],
+        "INSERT INTO task_label_relations (task_id, label_id, wid) VALUES ($1, $2, $3) ON CONFLICT (task_id, label_id, wid) DO NOTHING",
+        &[&id, &payload.label_id, &user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to add label"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to add label: {e}");
+        AppError::InternalServerError("Failed to add label")
+    })?;
     Ok(axum::http::StatusCode::OK)
 }
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/remove_label",
+    path = "/{id}/remove_label",
     tag = "Task",
     description = "Remove a label from a task. Only owner, admin, or projectManager can remove.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task unique identifier")),
     request_body = LabelRequest,
     responses((status = 200, description = "Label removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or label not found"))
 )]
 async fn remove_label(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<LabelRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let label_id = state
-        .id_manager
-        .decode(&payload.label_id)
-        .map_err(|_| AppError::BadRequest("Invalid label id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -564,52 +684,40 @@ async fn remove_label(
         }
     }
     db.execute(
-        "DELETE FROM task_label_relations WHERE task_id = $1 AND label_id = $2",
-        &[&task_id, &label_id],
+        "DELETE FROM task_label_relations WHERE task_id = $1 AND label_id = $2 AND wid = $3",
+        &[&id, &payload.label_id, &user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to remove label"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to remove label: {e}");
+        AppError::InternalServerError("Failed to remove label")
+    })?;
     Ok(axum::http::StatusCode::OK)
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct RelationRequest {
-    pub related_task_id: String,
+    pub related_task_id: Uuid,
 }
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/add_relation",
+    path = "/{id}/add_relation",
     tag = "Task",
     description = "Add a subtask relation. Only owner, admin, or projectManager can add.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task unique identifier")),
     request_body = RelationRequest,
     responses((status = 200, description = "Relation added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
 )]
 async fn add_relation(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<RelationRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let related_task_id = state
-        .id_manager
-        .decode(&payload.related_task_id)
-        .map_err(|_| AppError::BadRequest("Invalid related task id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -622,47 +730,35 @@ async fn add_relation(
         }
     }
     db.execute(
-        "INSERT INTO task_task_relations (parent_task_id, child_task_id) VALUES ($1, $2) ON CONFLICT (parent_task_id, child_task_id) DO NOTHING",
-        &[&task_id, &related_task_id],
+        "INSERT INTO task_task_relations (parent_task_id, child_task_id, wid) VALUES ($1, $2, $3) ON CONFLICT (parent_task_id, child_task_id, wid) DO NOTHING",
+        &[&id, &payload.related_task_id, &user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to add relation"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to add relation: {e}");
+        AppError::InternalServerError("Failed to add relation")
+    })?;
     Ok(axum::http::StatusCode::OK)
 }
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/remove_relation",
+    path = "/{id}/remove_relation",
     tag = "Task",
     description = "Remove a subtask relation. Only owner, admin, or projectManager can remove.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    params(("id" = Uuid, Path, description = "Task unique identifier")),
     request_body = RelationRequest,
     responses((status = 200, description = "Relation removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
 )]
 async fn remove_relation(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<RelationRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let related_task_id = state
-        .id_manager
-        .decode(&payload.related_task_id)
-        .map_err(|_| AppError::BadRequest("Invalid related task id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
+
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -675,131 +771,142 @@ async fn remove_relation(
         }
     }
     db.execute(
-        "DELETE FROM task_task_relations WHERE parent_task_id = $1 AND child_task_id = $2",
-        &[&task_id, &related_task_id],
+        "DELETE FROM task_task_relations WHERE parent_task_id = $1 AND child_task_id = $2 AND wid = $3",
+        &[&id, &payload.related_task_id, &user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to remove relation"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to remove relation: {e}");
+        AppError::InternalServerError("Failed to remove relation")
+    })?;
     Ok(axum::http::StatusCode::OK)
+}
+
+async fn ensure_task_order(
+    wid: &Uuid,
+    tx: &tokio_postgres::Transaction<'_>,
+) -> Result<(), AppError> {
+    let rows = tx
+        .query(
+            "SELECT id, task_order FROM tasks WHERE wid = $1 ORDER BY task_order ASC",
+            &[wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to ensure task order: {e}");
+            AppError::InternalServerError("Failed to ensure task order")
+        })?;
+
+    for (index, row) in rows.iter().enumerate() {
+        let id: Uuid = row.get("id");
+        let current_order = row.get_int("task_order").map_err(|e| {
+            tracing::error!("Failed to get task order: {e}");
+            AppError::InternalServerError("Failed to get task order")
+        })?;
+        if current_order != index as i32 {
+            tx.execute(
+                "UPDATE tasks SET task_order = $1 WHERE id = $2 AND wid = $3",
+                &[&(index as i32), &id, wid],
+            )
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to update task order: {e}");
+                AppError::InternalServerError("Failed to update task order")
+            })?;
+        }
+    }
+    Ok(())
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct MoveTaskRequest {
-    pub project_id: String,
-    pub project_lane_id: String,
+    pub to_index: i32,
+    pub from_index: i32,
 }
 
 #[utoipa::path(
     post,
-    path = "/{sqid}/move",
+    path = "/{id}/move",
     tag = "Task",
-    description = "Move a task to another project/lane. Only owner, admin, or projectManager can move.",
-    params(("sqid" = String, Path, description = "Task short unique identifier")),
+    description = "Change task order",
+    params(("id" = Uuid, Path, description = "Task unique identifier")),
     request_body = MoveTaskRequest,
     responses((status = 200, description = "Task moved"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task, project, or lane not found"))
 )]
 async fn move_task(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    axum::extract::Path(sqid): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<MoveTaskRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let mut db = state.db.get().await.unwrap();
-    let task_id = state
-        .id_manager
-        .decode(&sqid)
-        .map_err(|_| AppError::BadRequest("Invalid task id"))?;
-    let new_project_id = state
-        .id_manager
-        .decode(&payload.project_id)
-        .map_err(|_| AppError::BadRequest("Invalid project id"))?;
-    let new_lane_id = state
-        .id_manager
-        .decode(&payload.project_lane_id)
-        .map_err(|_| AppError::BadRequest("Invalid lane id"))?;
-    let row = db
-        .query_opt("SELECT wid FROM tasks WHERE id = $1", &[&task_id])
+
+    let tx = db.transaction().await.map_err(|e| {
+        tracing::error!("Failed to start transaction: {e}");
+        AppError::InternalServerError("Failed to start transaction")
+    })?;
+
+    let current_task = tx
+        .query_one(
+            "SELECT * FROM tasks WHERE id = $1 AND wid = $2",
+            &[&id, &user.wid],
+        )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch task"))?;
-    let wid: i32 = match row {
-        Some(row) => row.get("wid"),
-        None => return Err(AppError::NotFound("Task not found")),
-    };
-    let roles = user.roles.get(&wid);
-    match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
-        _ => return Err(AppError::Forbidden("Insufficient permissions to move task")),
+        .map_err(|e| {
+            tracing::error!("Failed to check task existence: {e}");
+            AppError::NotFound("Task not found")
+        })?;
+
+    let current_order = current_task.get_int("task_order").map_err(|e| {
+        tracing::error!("Failed to get task order: {e}");
+        AppError::InternalServerError("Failed to get task order")
+    })?;
+    let new_order = payload.to_index;
+
+    if new_order == current_order {
+        return Ok(axum::http::StatusCode::OK);
     }
-    let tx = db
-        .transaction()
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to start transaction"))?;
-    let exists = tx
-        .query_opt(
-            "SELECT 1 FROM projects WHERE id = $1 AND wid = $2",
-            &[&new_project_id, &wid],
-        )
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to check project"))?
-        .is_some();
-    if !exists {
-        return Err(AppError::NotFound("Project not found"));
+    if new_order < 0 {
+        return Err(AppError::BadRequest("Invalid task order index"));
     }
-    let exists = tx
-        .query_opt(
-            "SELECT 1 FROM project_lanes WHERE id = $1 AND project_id = $2",
-            &[&new_lane_id, &new_project_id],
+    if new_order > current_order {
+        tx.query(
+            "UPDATE tasks SET task_order = task_order - 1 WHERE wid = $1 AND task_order > $2 AND task_order <= $3",
+            &[&user.wid, &current_order, &new_order],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to check lane"))?
-        .is_some();
-    if !exists {
-        return Err(AppError::NotFound("Lane not found"));
+        .map_err(|e| {
+            tracing::error!("Failed to update task order: {e}");
+            AppError::InternalServerError("Failed to update task order")
+        })?;
+    } else {
+        tx.query(
+            "UPDATE tasks SET task_order = task_order + 1 WHERE wid = $1 AND task_order < $2 AND task_order >= $3",
+            &[&user.wid, &current_order, &new_order],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to update task order: {e}");
+            AppError::InternalServerError("Failed to update task order")
+        })?;
     }
-    let max_project_order: Option<i32> = tx
-        .query_opt(
-            "SELECT MAX(project_order) FROM project_tasks WHERE project_id = $1",
-            &[&new_project_id],
-        )
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to get project order"))?
-        .and_then(|row| row.get(0));
-    let project_order = max_project_order.map_or(0, |o| o + 1);
-    let max_lane_order: Option<i32> = tx
-        .query_opt(
-            "SELECT MAX(project_lane_order) FROM project_tasks WHERE project_lane_id = $1",
-            &[&new_lane_id],
-        )
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to get lane order"))?
-        .and_then(|row| row.get(0));
-    let project_lane_order = max_lane_order.map_or(0, |o| o + 1);
+
     tx.execute(
-        "UPDATE project_tasks SET project_id = $1, project_order = $2, project_lane_id = $3, project_lane_order = $4 WHERE task_id = $5",
-        &[&new_project_id, &project_order, &new_lane_id, &project_lane_order, &task_id],
+        "UPDATE tasks SET task_order = $1 WHERE id = $2 AND wid = $3",
+        &[&new_order, &id, &user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to move task"))?;
-    tx.commit()
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to commit transaction"))?;
-    Ok(axum::http::StatusCode::OK)
-}
+    .map_err(|e| {
+        tracing::error!("Failed to move task: {e}");
+        AppError::InternalServerError("Failed to move task")
+    })?;
 
-pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
-    OpenApiRouter::new()
-        .routes(routes!(create_task))
-        .routes(routes!(update_task))
-        .routes(routes!(delete_task))
-        .routes(routes!(assign_task))
-        .routes(routes!(unassign_task))
-        .routes(routes!(add_label))
-        .routes(routes!(remove_label))
-        .routes(routes!(add_relation))
-        .routes(routes!(remove_relation))
-        .routes(routes!(move_task))
-        .route_layer(from_fn_with_state(state.clone(), middlewares::auth))
+    ensure_task_order(&user.wid, &tx).await?;
+
+    tx.commit().await.map_err(|e| {
+        tracing::error!("Failed to commit transaction: {e}");
+        AppError::InternalServerError("Failed to commit transaction")
+    })?;
+
+    Ok(axum::http::StatusCode::OK)
 }

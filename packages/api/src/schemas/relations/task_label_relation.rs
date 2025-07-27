@@ -1,17 +1,18 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
 #[derive(ToSchema, Serialize)]
 pub struct TaskLabel {
-    pub wid: i32,
-    pub task_id: i32,
-    pub label_id: i32,
-    pub id: i32,
+    pub wid: Uuid,
+    pub id: Uuid,
+    pub task_id: Uuid,
+    pub label_id: Uuid,
     pub assigned_at: DateTime<Utc>,
-    pub assigned_by: i32,
+    pub assigned_by: Uuid,
 }
 
 impl Schema for TaskLabel {
@@ -21,19 +22,19 @@ impl Schema for TaskLabel {
             vec![
                 (
                     "wid",
-                    "INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
                 ),
-                ("id", "INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY"),
+                ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 (
                     "task_id",
-                    "INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
                 ),
                 (
                     "label_id",
-                    "INTEGER NOT NULL REFERENCES labels(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES labels(id) ON DELETE CASCADE",
                 ),
                 ("assigned_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
-                ("assigned_by", "INTEGER NOT NULL"),
+                ("assigned_by", "UUID NOT NULL"),
             ],
         )
     }

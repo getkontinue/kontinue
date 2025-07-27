@@ -1,15 +1,16 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
 #[derive(ToSchema, Serialize)]
 pub struct TaskTaskRelation {
-    pub wid: i32,
-    pub task_id: i32,
-    pub related_task_id: i32,
-    pub id: i32,
+    pub wid: Uuid,
+    pub id: Uuid,
+    pub task_id: Uuid,
+    pub related_task_id: Uuid,
     pub relation_type: String,
     pub created_at: DateTime<Utc>,
 }
@@ -21,16 +22,16 @@ impl Schema for TaskTaskRelation {
             vec![
                 (
                     "wid",
-                    "INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
                 ),
-                ("id", "INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY"),
+                ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 (
                     "task_id",
-                    "INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
                 ),
                 (
                     "related_task_id",
-                    "INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
                 ),
                 ("relation_type", "TEXT NOT NULL"),
                 ("created_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),

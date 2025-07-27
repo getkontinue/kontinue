@@ -1,10 +1,11 @@
 use crate::schemas::{Schema, create_table};
 use chrono::{DateTime, Utc};
+use uuid::Uuid;
 
 #[derive(utoipa::ToSchema, serde::Serialize)]
 pub struct Label {
-    pub wid: i32,
-    pub id: i32,
+    pub wid: Uuid,
+    pub id: Uuid,
     pub name: String,
     pub color: String,
     pub created_at: DateTime<Utc>,
@@ -18,9 +19,9 @@ impl Schema for Label {
             vec![
                 (
                     "wid",
-                    "INTEGER NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
+                    "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
                 ),
-                ("id", "INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY"),
+                ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 ("name", "TEXT NOT NULL"),
                 ("color", "TEXT NOT NULL"),
                 ("created_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),

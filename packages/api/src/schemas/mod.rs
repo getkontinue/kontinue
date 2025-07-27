@@ -1,5 +1,5 @@
+mod job_schema;
 mod label_schema;
-mod plugin_schema;
 mod project_lane_schema;
 mod project_schema;
 mod relations;
@@ -23,8 +23,8 @@ fn create_table(table_name: &str, vec: Vec<(&'static str, &'static str)>) -> Str
     )
 }
 
+pub use job_schema::Job;
 pub use label_schema::Label;
-pub use plugin_schema::Plugin;
 pub use project_lane_schema::ProjectLane;
 pub use project_schema::Project;
 pub use relations::{

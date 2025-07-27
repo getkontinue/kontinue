@@ -1,0 +1,27 @@
+diff --git a/Users/bjoern/code/kontinue/src/kontinue/node_modules/react-native-sortables/.bun-tag-d89c4c70aa041c9c b/.bun-tag-d89c4c70aa041c9c
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/dist/module/providers/shared/DragProvider.js b/dist/module/providers/shared/DragProvider.js
+index d85512b944d61e65811eee5db3a9955ca66bbed8..2e4f2457652b70da70aa0ebd0a474a8132fd67e9 100644
+--- a/dist/module/providers/shared/DragProvider.js
++++ b/dist/module/providers/shared/DragProvider.js
+@@ -300,6 +300,9 @@ const {
+       return;
+     }
+     clearAnimatedTimeout(activationTimeoutId.value);
++    const fromIndex = dragStartIndex.value;
++    const toIndex = keyToIndex.value[key];
++
+     touchStartTouch.value = null;
+     currentTouch.value = null;
+     activationState.value = DragActivationState.INACTIVE;
+@@ -326,8 +329,7 @@ const {
+     updateStartScrollOffset?.(null);
+     updateLayer?.(LayerState.INTERMEDIATE);
+     haptics.medium();
+-    const fromIndex = dragStartIndex.value;
+-    const toIndex = keyToIndex.value[key];
++
+     stableOnDragEnd({
+       fromIndex,
+       indexToKey: indexToKey.value,

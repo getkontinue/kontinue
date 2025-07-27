@@ -1,13 +1,14 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
 #[derive(ToSchema, Serialize)]
 pub struct Project {
-    pub wid: i32,
-    pub id: i32,
+    pub wid: Uuid,
+    pub id: Uuid,
     pub title: String,
     pub description: String,
     pub color: String,
@@ -20,8 +21,11 @@ impl Schema for Project {
         create_table(
             "projects",
             vec![
-                ("wid", "INTEGER NOT NULL REFERENCES workspaces(id)"),
-                ("id", "INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY"),
+                (
+                    "wid",
+                    "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
+                ),
+                ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 ("title", "TEXT NOT NULL"),
                 ("description", "TEXT NOT NULL"),
                 ("color", "TEXT NOT NULL"),

@@ -1,0 +1,17 @@
+import { SafeAreaView } from "react-native"
+
+import { Stack } from "expo-router"
+
+import { KModal } from "@/components/ui"
+
+export default function AuthLayout() {
+  return (
+    <SafeAreaView>
+      <Stack initialRouteName="index">
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="register-modal" options={KModal.Presentation} />
+        <Stack.Screen name="select-host-modal" options={KModal.Presentation} />
+      </Stack>
+    </SafeAreaView>
+  )
+}

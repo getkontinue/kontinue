@@ -9,5 +9,9 @@
   },
   "trustedDependencies": [
     "unrs-resolver"
-  ]
+  ],
+  "patchedDependencies": {
+    "react-native-sortables@1.7.1": "patches/react-native-sortables@1.7.1.patch",
+    "@tiptap/extension-link@3.0.7": "patches/@tiptap%2Fextension-link@3.0.7.patch"
+  }
 }

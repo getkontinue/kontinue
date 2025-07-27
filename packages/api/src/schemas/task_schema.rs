@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
@@ -16,12 +17,14 @@ pub struct RepeatInterval {
 
 #[derive(ToSchema, Serialize)]
 pub struct Task {
-    pub wid: i32,
-    pub id: i32,
+    pub wid: Uuid,
+    pub id: Uuid,
     pub title: String,
     pub description: String,
+    pub description_json: serde_json::Value,
     pub completed: bool,
-    pub priority: i8,
+    pub priority: String,
+    pub task_order: i32,
     pub repeat_interval: Option<RepeatInterval>,
     pub start_date: DateTime<Utc>,
     pub end_date: DateTime<Utc>,
@@ -34,15 +37,20 @@ impl Schema for Task {
         create_table(
             "tasks",
             vec![
-                ("wid", "INTEGER NOT NULL REFERENCES workspaces(id)"),
-                ("id", "INTEGER PRIMARY KEY GENERATED ALWAYS AS IDENTITY"),
+                (
+                    "wid",
+                    "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
+                ),
+                ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 ("title", "TEXT NOT NULL"),
-                ("description", "TEXT NOT NULL"),
+                ("description", "TEXT NOT NULL DEFAULT ''"),
+                ("description_json", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
                 ("completed", "BOOLEAN NOT NULL DEFAULT FALSE"),
-                ("priority", "INTEGER NOT NULL"),
+                ("priority", "TEXT NOT NULL DEFAULT 'default'"),
+                ("task_order", "INTEGER NOT NULL DEFAULT 0"),
                 ("repeat_interval", "JSONB"),
-                ("start_date", "TIMESTAMPTZ NOT NULL"),
-                ("end_date", "TIMESTAMPTZ NOT NULL"),
+                ("start_date", "TIMESTAMPTZ"),
+                ("end_date", "TIMESTAMPTZ"),
                 ("created_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
                 ("updated_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
             ],
