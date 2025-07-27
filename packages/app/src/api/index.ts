@@ -47,6 +47,7 @@ export function updateBaseUrl(url: string) {
     baseUrl: url,
     credentials: "include",
   })
+
   $api = createClient(fetchClient) as API
   $api.invalidateQueries = invalidateQueries
   $api.setQueryData = setQueryData
