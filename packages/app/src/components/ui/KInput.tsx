@@ -22,7 +22,7 @@ type InputVariant = {
   }
 }
 
-type Variant = "primary" | "soft"
+type Variant = "primary" | "soft" | "ghost"
 
 const getVariants = (variant: Variant, theme: Theme): InputVariant => {
   switch (variant) {
@@ -74,18 +74,44 @@ const getVariants = (variant: Variant, theme: Theme): InputVariant => {
           },
         },
       }
+
+    case "ghost":
+      return {
+        view: {
+          default: {
+            backgroundColor: "transparent",
+            borderColor: "transparent",
+            borderWidth: 1,
+          },
+          focused: {
+            backgroundColor: theme.grayScaleAlpha[2],
+          },
+          disabled: {
+            backgroundColor: "transparent",
+          },
+        },
+        text: {
+          default: {
+            color: theme.grayScale[10],
+          },
+          disabled: {
+            color: theme.grayScale[7],
+          },
+        },
+      }
   }
 }
 
 export interface InputProps extends Omit<TextInputProps, "style"> {
   children?: React.ReactNode
   variant?: Variant
+  size?: "regular" | "compact"
   style?: ViewStyle
   disabled?: boolean
   ref?: ForwardedRef<TextInput>
 }
 
-function InputBase({ ref, children, variant = "primary", style, disabled, ...props }: InputProps) {
+function InputBase({ ref, children, variant = "primary", size = "regular", style, disabled, ...props }: InputProps) {
   const theme = useTheme()
   const v = useMemo(() => getVariants(variant, theme), [variant, theme])
 
@@ -103,9 +129,30 @@ function InputBase({ ref, children, variant = "primary", style, disabled, ...pro
     return (child as React.ReactElement).type === InputSlot
   })
 
+  const sizeStyles = useMemo(() => {
+    switch (size) {
+      case "compact":
+        return {
+          height: constants.spacing[6],
+          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[1] : constants.spacing[0],
+          paddingRight:
+            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[1] : constants.spacing[0],
+        }
+      case "regular":
+      default:
+        return {
+          height: constants.spacing[7],
+          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[2] : constants.spacing[1],
+          paddingRight:
+            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[2] : constants.spacing[1],
+        }
+    }
+  }, [size, slotIndex, childArray.length])
+
   const dynamic = {
-    paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[2] : constants.spacing[1],
-    paddingRight: slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[2] : constants.spacing[1],
+    paddingLeft: sizeStyles.paddingLeft,
+    paddingRight: sizeStyles.paddingRight,
+    height: sizeStyles.height,
   }
 
   const renderableInput = (
@@ -154,7 +201,6 @@ export { KInput }
 
 const styles = StyleSheet.create({
   base: {
-    height: constants.spacing[7],
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

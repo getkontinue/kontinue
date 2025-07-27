@@ -1,12 +1,24 @@
 import { Editor } from "@tiptap/core"
+import { Underline } from "@tiptap/extension-underline"
 import { StarterKit } from "@tiptap/starter-kit"
 
-import { type EditorAction, type EditorState, getEditorActions, getEditorState } from "../shared"
+import {
+  type EditorAction,
+  type EditorContent,
+  type EditorState,
+  getEditorActions,
+  getEditorContent,
+  getEditorState,
+} from "../shared"
 
 export type WebViewMessage =
   | {
       kind: "editorStateUpdate"
       payload: EditorState
+    }
+  | {
+      kind: "editorContentUpdate"
+      payload: EditorContent
     }
   | { kind: "editorInitialised" }
   | { kind: "error"; payload: string }
@@ -23,7 +35,7 @@ function sendMessageFromWebView(params: WebViewMessage) {
 try {
   const editor = new Editor({
     element: document.getElementById("editor")!,
-    extensions: [StarterKit],
+    extensions: [StarterKit, Underline],
     onCreate: () => {
       sendMessageFromWebView({ kind: "editorInitialised" })
     },
@@ -35,8 +47,8 @@ try {
     },
     onUpdate: ({ editor }) => {
       sendMessageFromWebView({
-        kind: "editorStateUpdate",
-        payload: getEditorState(editor),
+        kind: "editorContentUpdate",
+        payload: getEditorContent(editor),
       })
     },
   })

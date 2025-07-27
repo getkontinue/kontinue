@@ -22,7 +22,7 @@ export default function TabLayout() {
   const navigation = useNavigation()
 
   const safeAreaInsets = useSafeAreaInsets()
-
+  const tasksOptions = $api.queryOptions("get", "/tasks")
   const { me } = useMe()
 
   const [taskInput, setTaskInput] = useState("")
@@ -33,6 +33,7 @@ export default function TabLayout() {
         wid: me?.current_workspace!,
         title: payload.body.title,
         description: "",
+        description_json: {},
         completed: false,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -41,13 +42,14 @@ export default function TabLayout() {
         end_date: null,
         start_date: null,
       }
-      $api.setQueryData("get", "/tasks", (oldData) => {
+
+      $api.setQueryData(tasksOptions, (oldData) => {
         return mapItemIntoList(newTask, "id")(oldData)
       })
       setTaskInput("")
     },
     onSuccess: (data) => {
-      $api.setQueryData("get", "/tasks", mapItemIntoList(data, "id"))
+      $api.setQueryData(tasksOptions, mapItemIntoList(data, "id"))
       setTaskInput("")
     },
     scope: {
@@ -69,6 +71,7 @@ export default function TabLayout() {
         headerTitleContainerStyle: {
           paddingTop: safeAreaInsets.top,
         },
+        tabBarHideOnKeyboard: true,
         headerShadowVisible: false,
         headerTransparent: true,
         headerBackground: () => <BlurBackgroundView />,

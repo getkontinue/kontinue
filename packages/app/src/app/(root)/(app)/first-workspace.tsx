@@ -20,25 +20,23 @@ export default function FirstWorkspaceScreen() {
   const theme = useTheme()
 
   const [workspaceName, setWorkspaceName] = useState("")
+  const userOptions = $api.queryOptions("get", "/users/me")
+  const workspaceOptions = $api.queryOptions("get", "/workspaces")
 
   const createWorkspaceMutation = $api.useMutation("post", "/workspaces", {
     onMutate: (payload) => {
-      console.log("Creating workspace", payload)
-      $api.setQueryData("get", "/users/me", (oldData) =>
-        oldData
-          ? {
-              ...oldData,
-              current_workspace: payload.body.id,
-            }
-          : undefined,
-      )
+      $api.setQueryData(userOptions, (oldData) => ({
+        ...oldData,
+        current_workspace: payload.body.id,
+      }))
       const newWorkspace = {
         id: payload.body.id || v4(),
         name: payload.body.name,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       }
-      $api.setQueryData("get", "/workspaces", (oldData) => {
+
+      $api.setQueryData(workspaceOptions, (oldData) => {
         return mapItemIntoList(newWorkspace, "id", { behaviour: "append" })(oldData)
       })
       setWorkspaceName("")
@@ -47,7 +45,7 @@ export default function FirstWorkspaceScreen() {
       return newWorkspace
     },
     onSuccess: (data) => {
-      $api.setQueryData("get", "/workspaces", mapItemIntoList(data, "id"))
+      $api.setQueryData(workspaceOptions, mapItemIntoList(data, "id"))
     },
     onError: (error) => {
       console.error("Error creating workspace:", error)

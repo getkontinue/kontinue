@@ -39,6 +39,7 @@ pub struct TaskResponse {
     pub wid: Uuid,
     pub title: String,
     pub description: String,
+    pub description_json: serde_json::Value,
     pub completed: bool,
     pub priority: String,
     pub task_order: i32,
@@ -79,6 +80,7 @@ async fn list_tasks(
             title: row.get("title"),
             task_order: row.get("task_order"),
             description: row.get("description"),
+            description_json: row.get("description_json"),
             completed: row.get("completed"),
             priority: row.get("priority"),
             start_date: row.get("start_date"),
@@ -121,6 +123,7 @@ async fn get_task(
         wid: user.wid,
         title: row.get("title"),
         description: row.get("description"),
+        description_json: row.get("description_json"),
         completed: row.get("completed"),
         priority: row.get("priority"),
         task_order: row.get("task_order"),
@@ -237,6 +240,7 @@ async fn create_task(
         wid: user.wid,
         title: row.get("title"),
         description: row.get("description"),
+        description_json: row.get("description_json"),
         task_order: 0,
         completed: row.get("completed"),
         priority: row.get("priority"),
@@ -351,7 +355,7 @@ async fn update_task(
     let set_clause = sets.join(", ");
 
     let query = format!(
-        "UPDATE tasks SET {}, updated_at = NOW() WHERE id = ${} AND wid = ${} RETURNING id, wid, title, description, completed, priority, start_date, end_date, created_at, updated_at",
+        "UPDATE tasks SET {}, updated_at = NOW() WHERE id = ${} AND wid = ${} RETURNING *",
         set_clause,
         idx,
         idx + 1
@@ -368,6 +372,7 @@ async fn update_task(
         wid: user.wid,
         title: row.get("title"),
         description: row.get("description"),
+        description_json: row.get("description_json"),
         completed: row.get("completed"),
         priority: row.get("priority"),
         start_date: row.get("start_date"),

@@ -15,10 +15,12 @@ type TaskItemProps = {
 export const TaskItem = ({ task }: TaskItemProps) => {
   const updateTaskMutation = $api.useMutation("put", `/tasks/{id}`, {
     onMutate: (payload) => {
-      $api.setQueryData("get", "/tasks", updateItemInList(payload.body, "id", payload.params.path.id))
+      const taskOptions = $api.queryOptions("get", "/tasks")
+      $api.setQueryData(taskOptions, updateItemInList(payload.body, "id", payload.params.path.id))
     },
     onSuccess: (data) => {
-      $api.setQueryData("get", "/tasks", mapItemIntoList(data, "id"))
+      const taskOptions = $api.queryOptions("get", "/tasks")
+      $api.setQueryData(taskOptions, mapItemIntoList(data, "id"))
     },
   })
 

@@ -3,7 +3,7 @@
  * Do not make direct changes to the file.
  */
 
-export interface paths {
+export type paths = {
     "/projects": {
         parameters: {
             query?: never;
@@ -425,9 +425,9 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
+};
 export type webhooks = Record<string, never>;
-export interface components {
+export type components = {
     schemas: {
         AssignTaskRequest: {
             /** Format: uuid */
@@ -536,6 +536,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             description: string;
+            description_json: unknown;
             /** Format: date-time */
             end_date?: string | null;
             /** Format: uuid */
@@ -554,6 +555,7 @@ export interface components {
         TaskUpdateRequest: {
             completed?: boolean | null;
             description?: string | null;
+            description_json?: unknown;
             /** Format: date-time */
             end_date?: string | null;
             priority?: string | null;
@@ -648,7 +650,7 @@ export interface components {
     requestBodies: never;
     headers: never;
     pathItems: never;
-}
+};
 export type $defs = Record<string, never>;
 export interface operations {
     create_project: {

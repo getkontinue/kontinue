@@ -5,7 +5,7 @@ import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persi
 import { MutationCache, QueryClient } from "@tanstack/react-query"
 import type { AsyncStorage as RQAsyncStorage } from "@tanstack/react-query-persist-client"
 import createFetchClient, { type Client, type FetchResponse } from "openapi-fetch"
-import createClient, { type OpenapiQueryClient } from "openapi-react-query"
+import createClient, { type OpenapiQueryClient, type QueryOptionsFunction } from "openapi-react-query"
 
 import type { paths } from "./openapi"
 
@@ -22,13 +22,16 @@ export function invalidateQueries<P extends keyof Paths, M extends ValidMethodsF
   })
 }
 
+type QueryOptionsFn<T extends {}> = QueryOptionsFunction<T, `${string}/${string}`>
+
 export function setQueryData<
-  P extends keyof Paths,
-  M extends ValidMethodsForPath<P>,
+  QO extends QueryOptionsFn<Paths>,
+  RQO extends ReturnType<QO>,
+  M extends RQO["queryKey"][0],
+  P extends RQO["queryKey"][1],
   D extends Paths[P][M] extends { responses: { "200": { content: { "application/json": infer R } } } } ? R : never,
->(method: M, path: P, data: D | ((oldData: D | undefined) => D | undefined)) {
-  // @ts-ignore
-  queryClient.setQueryData($api.queryOptions(method, path).queryKey, data)
+>(opt: RQO, data: D | ((oldData: D) => D)) {
+  queryClient.setQueryData(opt.queryKey, data)
 }
 
 export type API = OpenapiQueryClient<Paths> & {

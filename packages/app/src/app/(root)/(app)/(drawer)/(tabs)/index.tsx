@@ -34,7 +34,8 @@ export default function HomeScreen() {
 
   const moveTaskMutation = $api.useMutation("post", "/tasks/{id}/move", {
     onMutate: (payload) => {
-      $api.setQueryData("get", "/tasks", (oldData) =>
+      const tasksOptions = $api.queryOptions("get", "/tasks")
+      $api.setQueryData(tasksOptions, (oldData) =>
         arrayMove(oldData || [], payload.body.from_index, payload.body.to_index),
       )
     },

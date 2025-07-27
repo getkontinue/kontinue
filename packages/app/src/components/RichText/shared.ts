@@ -1,17 +1,33 @@
-import type { Dispatch, RefObject, SetStateAction } from "react"
+import type { RefObject } from "react"
 
-import type { Editor } from "@tiptap/core"
+import { type Editor, posToDOMRect } from "@tiptap/core"
+
+export function getEditorContent(editor: Editor) {
+  return {
+    json: editor.getJSON() as Record<string, any>,
+    text: editor.getText(),
+  }
+}
 
 export function getEditorState(editor: Editor) {
   return {
-    content: editor.getJSON() as Record<string, any>,
-    text: editor.getText(),
+    isSelectionEmpty: !!editor.state.selection.empty,
+    cursorPosition: posToDOMRect(editor.view, editor.state.selection.from, editor.state.selection.to).toJSON() as Omit<
+      DOMRect,
+      "toJSON"
+    >,
+    editorSize: {
+      width: editor.view.dom.clientWidth,
+      height: editor.view.dom.clientHeight,
+    },
     isBold: editor.isActive("bold") ?? false,
     canBold: editor.can().chain().toggleBold().run() ?? false,
     isItalic: editor.isActive("italic") ?? false,
     canItalic: editor.can().chain().toggleItalic().run() ?? false,
     isStrike: editor.isActive("strike") ?? false,
     canStrike: editor.can().chain().toggleStrike().run() ?? false,
+    isUnderline: editor.isActive("underline") ?? false,
+    canUnderline: editor.can().chain().toggleUnderline().run() ?? false,
     isCode: editor.isActive("code") ?? false,
     canCode: editor.can().chain().toggleCode().run() ?? false,
     canClearMarks: editor.can().chain().unsetAllMarks().run() ?? false,
@@ -37,9 +53,11 @@ export function getEditorActions(editor: Editor) {
   return {
     liftListItem: () => editor.chain().focus().liftListItem("listItem").run(),
     sinkListItem: () => editor.chain().focus().sinkListItem("listItem").run(),
-    toggleListItem: () => editor.chain().focus().toggleBulletList().run(),
+    toggleBulletList: () => editor.chain().focus().toggleBulletList().run(),
+    toggleOrderedList: () => editor.chain().focus().toggleOrderedList().run(),
     toggleBold: () => editor.chain().focus().toggleBold().run(),
     toggleItalic: () => editor.chain().focus().toggleItalic().run(),
+    toggleUnderline: () => editor.chain().focus().toggleUnderline().run(),
     toggleStrike: () => editor.chain().focus().toggleStrike().run(),
     clearMarks: () => editor.chain().focus().unsetAllMarks().run(),
     toggleHeading1: () => editor.chain().focus().toggleHeading({ level: 1 }).run(),
@@ -60,6 +78,7 @@ export function getEditorActions(editor: Editor) {
   }
 }
 
+export type EditorContent = ReturnType<typeof getEditorContent>
 export type EditorState = ReturnType<typeof getEditorState>
 export type EditorAction = keyof ReturnType<typeof getEditorActions>
 
@@ -69,6 +88,8 @@ export type EditorRef = {
 
 export type RichTextEditorProps = {
   editorState: EditorState
-  setEditorState: Dispatch<SetStateAction<EditorState>>
+  setEditorState: (newState: EditorState) => void
+  editorContent: EditorContent
+  setEditorContent: (content: EditorContent) => void
   ref: RefObject<EditorRef | null>
 }

@@ -1639,6 +1639,7 @@
           "wid",
           "title",
           "description",
+          "description_json",
           "completed",
           "priority",
           "task_order",
@@ -1656,6 +1657,7 @@
           "description": {
             "type": "string"
           },
+          "description_json": {},
           "end_date": {
             "type": [
               "string",
