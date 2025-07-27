@@ -320,7 +320,7 @@ export type paths = {
         put?: never;
         /**
          * Sign out user
-         * @description Removes the current session and unsets the kontinue_token cookie.
+         * @description Removes the current session.
          */
         post: operations["signout_user"];
         delete?: never;

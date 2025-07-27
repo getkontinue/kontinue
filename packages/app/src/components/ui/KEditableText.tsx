@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react"
-import { Pressable, StyleSheet, TextInput, View } from "react-native"
+import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native"
 
 import { KText } from "./KText"
 
-interface KEditableTextProps {
+interface KEditableTextProps extends TextInputProps {
   value: string
   onChangeText: (text: string) => void
   onBlur?: () => void
@@ -15,17 +15,19 @@ interface KEditableTextProps {
 }
 
 export function KEditableText({
-  value,
-  onChangeText,
-  onBlur,
-  placeholder,
   style,
   textStyle,
+  onBlur,
   multiline = false,
   numberOfLines = 1,
+  value,
+  defaultValue,
+  placeholder,
+  ...props
 }: KEditableTextProps) {
   const [isEditing, setIsEditing] = useState(false)
   const inputRef = useRef<TextInput>(null)
+  const [internalValue, setInternalValue] = useState(defaultValue || value || "")
 
   const handlePress = () => {
     setIsEditing(true)
@@ -46,15 +48,18 @@ export function KEditableText({
     return (
       <View style={[styles.container, style]}>
         <TextInput
+          {...props}
+          defaultValue={internalValue}
           ref={inputRef}
-          value={value}
-          onChangeText={onChangeText}
           onBlur={handleBlur}
-          placeholder={placeholder}
           style={[styles.input, textStyle]}
           multiline={multiline}
           numberOfLines={numberOfLines}
           autoFocus
+          onChangeText={(text) => {
+            setInternalValue(text)
+            props.onChangeText?.(text)
+          }}
         />
       </View>
     )
@@ -63,7 +68,7 @@ export function KEditableText({
   return (
     <Pressable onPress={handlePress} style={[styles.container, style]}>
       <KText style={[styles.text, textStyle]} numberOfLines={multiline ? undefined : 1}>
-        {value || placeholder}
+        {internalValue || placeholder}
       </KText>
     </Pressable>
   )

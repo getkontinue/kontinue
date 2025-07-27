@@ -7,6 +7,7 @@ import type { AsyncStorage as RQAsyncStorage } from "@tanstack/react-query-persi
 import createFetchClient, { type Client, type FetchResponse } from "openapi-fetch"
 import createClient, { type OpenapiQueryClient, type QueryOptionsFunction } from "openapi-react-query"
 
+import { SecureTokenStorage } from "../util/secureStorage"
 import type { paths } from "./openapi"
 
 type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "head" | "options" | "trace"
@@ -47,16 +48,35 @@ export function updateBaseUrl(url: string) {
     baseUrl: url,
     credentials: "include",
   })
+
+  // Add middleware to include Authorization header from SecureStore
+  fetchClient.use({
+    async onRequest({ request }) {
+      const token = await SecureTokenStorage.getToken()
+      if (token) {
+        request.headers.set("Authorization", `Bearer ${token}`)
+      }
+      return request
+    },
+    async onResponse({ response }) {
+      // Clear token on authentication errors
+      if (response.status === 401) {
+        await SecureTokenStorage.removeToken()
+      }
+      return response
+    },
+  })
+
   $api = createClient(fetchClient) as API
   $api.invalidateQueries = invalidateQueries
   $api.setQueryData = setQueryData
 
-  const useOrigMutation = $api.useMutation
+  const originalUseMutation = $api.useMutation
 
   // Inject the method and path into the mutation payload itself, this is later extracted but allows us to define a single default mutation to resum previous mutations.
   // @ts-ignore
   $api.useMutation = (method, path, options) => {
-    const result = useOrigMutation(method, path, options)
+    const result = originalUseMutation(method, path, options)
     const origMutate = result.mutate
     result.mutate = (payload, options) => {
       const newPayload = {

@@ -2,8 +2,8 @@ use axum::{
     extract::{Request, State},
     middleware::Next,
     response::Response,
+    http::HeaderMap,
 };
-use axum_extra::extract::CookieJar;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -41,15 +41,21 @@ fn get_claims(token: &str, secret: &str) -> Option<TokenClaims> {
     .map(|data| data.claims)
 }
 
-async fn get_user(jar: &CookieJar, state: &SharedState) -> Result<OptWidSessionUser, AppError> {
+async fn get_user(headers: &HeaderMap, state: &SharedState) -> Result<OptWidSessionUser, AppError> {
     let jwt_secret = state
         .settings
         .get_string("jwt.secret")
         .unwrap_or_else(|_| "secret".to_string());
 
-    let token = match jar.get("kontinue_token") {
-        Some(cookie) => cookie.value().to_string(),
-        None => return Err(AppError::Unauthorized("Unauthorized")),
+    let authorization_header = headers
+        .get("authorization")
+        .and_then(|h| h.to_str().ok())
+        .ok_or(AppError::Unauthorized("Unauthorized"))?;
+
+    let token = if authorization_header.starts_with("Bearer ") {
+        authorization_header.trim_start_matches("Bearer ").to_string()
+    } else {
+        return Err(AppError::Unauthorized("Unauthorized"));
     };
 
     let claims = get_claims(&token, &jwt_secret).ok_or(AppError::Unauthorized("Unauthorized"))?;
@@ -137,12 +143,12 @@ async fn get_user(jar: &CookieJar, state: &SharedState) -> Result<OptWidSessionU
 }
 
 pub async fn auth(
-    jar: CookieJar,
     State(state): State<SharedState>,
     mut request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
-    let user = get_user(&jar, &state).await?;
+    let headers = request.headers();
+    let user = get_user(headers, &state).await?;
 
     if user.wid.is_none() {
         return Err(AppError::Unauthorized("No workspace selected"));
@@ -163,12 +169,12 @@ pub async fn auth(
 }
 
 pub async fn auth_opt_wid(
-    jar: CookieJar,
     State(state): State<SharedState>,
     mut request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
-    let user = get_user(&jar, &state).await?;
+    let headers = request.headers();
+    let user = get_user(headers, &state).await?;
     request.extensions_mut().insert(user);
 
     let response = next.run(request).await;
@@ -176,12 +182,12 @@ pub async fn auth_opt_wid(
 }
 
 pub async fn maybe_auth(
-    jar: CookieJar,
     State(state): State<SharedState>,
     mut request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
-    let maybe_user = get_user(&jar, &state).await.ok();
+    let headers = request.headers();
+    let maybe_user = get_user(headers, &state).await.ok();
     request.extensions_mut().insert(maybe_user);
 
     let response = next.run(request).await;

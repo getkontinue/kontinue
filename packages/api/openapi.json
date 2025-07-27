@@ -904,7 +904,7 @@
     "/users/signout": {
       "post": {
         "summary": "Sign out user",
-        "description": "Removes the current session and unsets the kontinue_token cookie.",
+        "description": "Removes the current session.",
         "operationId": "signout_user",
         "responses": {
           "204": {

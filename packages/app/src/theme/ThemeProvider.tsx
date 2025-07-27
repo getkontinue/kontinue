@@ -1,3 +1,4 @@
+import { TextContext } from "./contexts/TextContext"
 import { type Theme, ThemeContext } from "./contexts/ThemeContext"
 import { generateRadixColors } from "./generateColors"
 import { useColorScheme } from "./useColorScheme"
@@ -12,5 +13,9 @@ export function ThemeProvider({ accent, children }: { accent: string; children: 
   }) as Theme
   themeColors.appearance = colorScheme ?? "light"
 
-  return <ThemeContext.Provider value={themeColors}>{children}</ThemeContext.Provider>
+  return (
+    <ThemeContext.Provider value={themeColors}>
+      <TextContext.Provider value={{ style: { color: themeColors.accentContrast } }}>{children}</TextContext.Provider>
+    </ThemeContext.Provider>
+  )
 }
