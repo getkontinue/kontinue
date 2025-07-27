@@ -1,6 +1,7 @@
 use axum::{Extension, Json, extract::State, middleware::from_fn_with_state};
 use axum_client_ip::ClientIp;
-use axum_extra::{TypedHeader, headers::UserAgent};
+use axum_extra::{TypedHeader, extract::CookieJar, headers::UserAgent};
+use cookie::{Cookie, SameSite, time::Duration};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -37,7 +38,7 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
     post,
     path = "/signout",
     summary = "Sign out user",
-    description = "Removes the current session.",
+    description = "Removes the current session and unsets the kontinue_token cookie.",
     responses(
         (status = 204, description = "User signed out")
     )
@@ -45,34 +46,31 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
 async fn signout_user(
     Extension(user): Extension<OptWidSessionUser>,
     State(state): State<SharedState>,
-    headers: axum::http::HeaderMap,
-) -> Result<(), AppError> {
+    jar: CookieJar,
+) -> Result<(CookieJar, ()), AppError> {
     let db = state.db.get().await.unwrap();
-    
-    // Extract token from Authorization header
-    let authorization_header = headers
-        .get("authorization")
-        .and_then(|h| h.to_str().ok())
-        .ok_or(AppError::Unauthorized("Unauthorized"))?;
-
-    let token = if authorization_header.starts_with("Bearer ") {
-        authorization_header.trim_start_matches("Bearer ")
-    } else {
-        return Err(AppError::Unauthorized("Unauthorized"));
-    };
-
     // Remove session for this user and token
-    db.execute(
-        "DELETE FROM user_sessions WHERE user_id = $1 AND access_token = $2",
-        &[&user.id, &token],
-    )
-    .await
-    .map_err(|e| {
-        tracing::error!("Failed to remove session: {e}");
-        AppError::InternalServerError("Failed to remove session")
-    })?;
-    
-    Ok(())
+    let kontinue_token = jar.get("kontinue_token");
+    if let Some(token_cookie) = kontinue_token {
+        db.execute(
+            "DELETE FROM user_sessions WHERE user_id = $1 AND access_token = $2",
+            &[&user.id, &token_cookie.value()],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to remove session: {e}");
+            AppError::InternalServerError("Failed to remove session")
+        })?;
+    }
+    // Unset the cookie
+    let unset_cookie = Cookie::build(("kontinue_token", ""))
+        .http_only(true)
+        .path("/")
+        .max_age(Duration::seconds(0))
+        .same_site(SameSite::Lax)
+        .build();
+    let cjar = jar.add(unset_cookie);
+    Ok((cjar, ()))
 }
 
 #[derive(utoipa::ToSchema, Deserialize, Serialize)]
@@ -139,8 +137,9 @@ async fn signin_user(
     State(state): State<SharedState>,
     user_agent: Option<TypedHeader<UserAgent>>,
     ClientIp(client_ip): ClientIp,
+    jar: CookieJar,
     Json(payload): Json<UserLoginRequest>,
-) -> Result<Json<UserLoginResponse>, AppError> {
+) -> Result<(CookieJar, Json<UserLoginResponse>), AppError> {
     let db = state.db.get().await.unwrap();
     let user_row = db
         .query_opt("SELECT * FROM users WHERE email = $1", &[&payload.email])
@@ -199,18 +198,32 @@ async fn signin_user(
         AppError::InternalServerError("Failed to create session")
     })?;
 
-    Ok(Json(UserLoginResponse {
-        id: user_id,
-        name: user_row.get("name"),
-        email: user_row.get("email"),
-        email_verified: user_row.get("email_verified"),
-        email_verified_at: user_row.get("email_verified_at"),
-        current_workspace: user_row.get("current_workspace"),
-        avatar: user_row.get("avatar"),
-        created_at: user_row.get("created_at"),
-        updated_at: user_row.get("updated_at"),
-        access_token,
-    }))
+    let is_dev = state.settings.get_bool("dev").unwrap_or(false);
+    let cjar = jar.add(
+        Cookie::build(("kontinue_token", access_token.clone()))
+            .http_only(true)
+            .path("/")
+            .secure(!is_dev)
+            .same_site(SameSite::Lax)
+            .max_age(Duration::days(30))
+            .build(),
+    );
+
+    Ok((
+        cjar,
+        Json(UserLoginResponse {
+            id: user_id,
+            name: user_row.get("name"),
+            email: user_row.get("email"),
+            email_verified: user_row.get("email_verified"),
+            email_verified_at: user_row.get("email_verified_at"),
+            current_workspace: user_row.get("current_workspace"),
+            avatar: user_row.get("avatar"),
+            created_at: user_row.get("created_at"),
+            updated_at: user_row.get("updated_at"),
+            access_token,
+        }),
+    ))
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
@@ -249,8 +262,9 @@ async fn create_user(
     State(state): State<SharedState>,
     user_agent: Option<TypedHeader<UserAgent>>,
     ClientIp(client_ip): ClientIp,
+    jar: CookieJar,
     Json(payload): Json<UserRegisterRequest>,
-) -> Result<Json<UserRegisterResponse>, AppError> {
+) -> Result<(CookieJar, Json<UserRegisterResponse>), AppError> {
     let mut db = state.db.get().await.unwrap();
 
     // existing email check
@@ -334,18 +348,32 @@ async fn create_user(
         AppError::InternalServerError("Failed to commit transaction")
     })?;
 
-    Ok(Json(UserRegisterResponse {
-        id: inserted_id,
-        name: payload.name.clone(),
-        email: payload.email.clone(),
-        email_verified: false,
-        email_verified_at: None,
-        current_workspace: None,
-        avatar: None,
-        created_at: created_user.get::<&str, DateTime<Utc>>("created_at"),
-        updated_at: created_user.get::<&str, DateTime<Utc>>("updated_at"),
-        access_token,
-    }))
+    let is_dev = state.settings.get_bool("dev").unwrap_or(false);
+    let cjar = jar.add(
+        Cookie::build(("kontinue_token", access_token.clone()))
+            .http_only(true)
+            .path("/")
+            .secure(!is_dev)
+            .same_site(SameSite::Lax)
+            .max_age(Duration::days(30))
+            .build(),
+    );
+
+    Ok((
+        cjar,
+        Json(UserRegisterResponse {
+            id: inserted_id,
+            name: payload.name.clone(),
+            email: payload.email.clone(),
+            email_verified: false,
+            email_verified_at: None,
+            current_workspace: None,
+            avatar: None,
+            created_at: created_user.get::<&str, DateTime<Utc>>("created_at"),
+            updated_at: created_user.get::<&str, DateTime<Utc>>("updated_at"),
+            access_token,
+        }),
+    ))
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]

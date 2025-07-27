@@ -90,7 +90,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
         <ScrollView style={styles.container}>
           <View style={styles.titleContainer}>
             <KEditableText
-              defaultValue={currentTitle}
+              value={currentTitle}
               onChangeText={(text) => updateField("title", text)}
               placeholder="Task title"
               style={styles.titleWrapper}
@@ -101,7 +101,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
           <KListSection title="Details">
             <KListItem title="Priority" isLast={false}>
               <KInput
-                defaultValue={currentPriority}
+                value={currentPriority}
                 onChangeText={(text) => updateField("priority", text)}
                 placeholder="Priority"
                 variant="ghost"
@@ -121,7 +121,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
           <KListSection title="Dates">
             <KListItem title="Start Date" isLast={false}>
               <KInput
-                defaultValue={currentStartDate || ""}
+                value={currentStartDate || ""}
                 onChangeText={(text) => updateField("start_date", text)}
                 placeholder="YYYY-MM-DD"
                 variant="ghost"
@@ -132,7 +132,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
 
             <KListItem title="End Date" isLast={true}>
               <KInput
-                defaultValue={currentEndDate || ""}
+                value={currentEndDate || ""}
                 onChangeText={(text) => updateField("end_date", text)}
                 placeholder="YYYY-MM-DD"
                 variant="ghost"

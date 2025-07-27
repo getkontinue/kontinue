@@ -9,7 +9,6 @@ import { $api } from "@/api"
 import { KButton, KInput, KText } from "@/components/ui"
 import { useHostOption } from "@/storage/host"
 import { constants, useTheme } from "@/theme"
-import { SecureTokenStorage } from "@/util/secureStorage"
 
 const LogoBlack = require("@/assets/images/logo/black_alpha/256.png")
 const LogoWhite = require("@/assets/images/logo/white_alpha/256.png")
@@ -23,8 +22,7 @@ export default function SignInScreen() {
   const [hostOption, hostOptionMutation] = useHostOption()
 
   const signInMutation = $api.useMutation("post", "/users/signin", {
-    onSuccess: async (data) => {
-      await SecureTokenStorage.setToken(data.access_token)
+    onSuccess: () => {
       $api.invalidateQueries("get", "/users/me")
       router.replace("/")
     },

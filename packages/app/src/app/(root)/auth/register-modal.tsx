@@ -1,4 +1,4 @@
-import { useState } from "react"
+import React, { useState } from "react"
 import { StyleSheet, View } from "react-native"
 
 import { router } from "expo-router"
@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next"
 import { $api } from "@/api"
 import { KButton, KInput, KModal, KText } from "@/components/ui"
 import { constants } from "@/theme"
-import { SecureTokenStorage } from "@/util/secureStorage"
 
 export default function RegisterScreen() {
   const { t } = useTranslation()
@@ -18,8 +17,7 @@ export default function RegisterScreen() {
   const [repeatPassword, setRepeatPassword] = useState("")
 
   const registerMutation = $api.useMutation("post", "/users/register", {
-    onSuccess: async (data) => {
-      await SecureTokenStorage.setToken(data.access_token)
+    onSuccess: () => {
       router.replace("/")
     },
   })
