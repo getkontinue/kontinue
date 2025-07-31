@@ -1,4 +1,5 @@
 import type React from "react"
+import { Children, isValidElement } from "react"
 import { StyleSheet, View } from "react-native"
 
 import { constants } from "@/theme"
@@ -8,32 +9,49 @@ import { KText } from "./KText"
 interface KListSectionProps {
   title?: string
   children: React.ReactNode
-  style?: object
 }
 
-export function KListSection({ title, children, style }: KListSectionProps) {
+export function KListSection({ title, children }: KListSectionProps) {
   return (
-    <View style={[styles.container, style]}>
+    <View>
       {title && <KText style={styles.title}>{title}</KText>}
-      <View style={styles.content}>{children}</View>
+      <View style={styles.content}>
+        {Children.toArray(children).map((child, index) => {
+          if (!isValidElement(child)) {
+            return null
+          }
+          return (
+            <View key={child.key || index}>
+              {child}
+              {index < Children.count(children) - 1 ? (
+                <View
+                  style={{
+                    height: StyleSheet.hairlineWidth,
+                    backgroundColor: "#E5E5E7",
+                    marginHorizontal: constants.spacing[2],
+                  }}
+                />
+              ) : null}
+            </View>
+          )
+        })}
+      </View>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: 24,
-  },
   title: {
     fontSize: 14,
     fontWeight: "600",
     color: "#6B7280",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginBottom: 8,
-    marginLeft: 16,
+    marginBottom: constants.spacing[1],
+    marginLeft: constants.spacing[2],
   },
   content: {
+    flexDirection: "column",
     backgroundColor: "#FFFFFF",
     borderRadius: constants.spacing[2],
     borderWidth: 1,

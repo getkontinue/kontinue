@@ -1,17 +1,21 @@
-import React, { useEffect, useRef, useState } from "react"
-import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native"
+import { useEffect, useRef, useState } from "react"
+import {
+  type NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  type TextInputFocusEventData,
+  type TextInputProps,
+  type TextStyle,
+  View,
+  type ViewStyle,
+} from "react-native"
 
 import { KText } from "./KText"
 
-interface KEditableTextProps extends TextInputProps {
-  value: string
-  onChangeText: (text: string) => void
-  onBlur?: () => void
-  placeholder?: string
-  style?: object
-  textStyle?: object
-  multiline?: boolean
-  numberOfLines?: number
+interface KEditableTextProps extends Omit<TextInputProps, "style"> {
+  style?: ViewStyle
+  textStyle?: TextStyle
 }
 
 export function KEditableText({
@@ -33,9 +37,9 @@ export function KEditableText({
     setIsEditing(true)
   }
 
-  const handleBlur = () => {
+  const handleBlur = (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
     setIsEditing(false)
-    onBlur?.()
+    onBlur?.(e)
   }
 
   useEffect(() => {

@@ -2,8 +2,10 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "re
 
 import { $api, queryClient } from "@/api"
 import type { components } from "@/api/openapi"
+import { type PriorityOption, PriorityPicker } from "@/components/PriorityPicker"
 import { RichText } from "@/components/RichText/RichText"
-import { KCheckbox, KEditableText, KInput, KListItem, KListSection, KText } from "@/components/ui"
+import { KCheckbox, KEditableText, KInput, KLabel, KListItem, KListSection, KText } from "@/components/ui"
+import { KDatePicker } from "@/components/ui/KDatePicker"
 import { useDebounceFields } from "@/hooks/useDebounce"
 
 type Task = components["schemas"]["TaskResponse"]
@@ -87,7 +89,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 70}
       >
-        <ScrollView style={styles.container}>
+        <ScrollView style={styles.container} contentContainerStyle={{ gap: 16 }}>
           <View style={styles.titleContainer}>
             <KEditableText
               defaultValue={currentTitle}
@@ -99,18 +101,13 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
           </View>
 
           <KListSection title="Details">
-            <KListItem title="Priority" isLast={false}>
-              <KInput
-                defaultValue={currentPriority}
-                onChangeText={(text) => updateField("priority", text)}
-                placeholder="Priority"
-                variant="ghost"
-                style={styles.inlineInput}
-                size="compact"
-              />
+            <KListItem>
+              <KText>Priority</KText>
+              <PriorityPicker variant="ghost" size="slot" priority={task.data?.priority as PriorityOption} />
             </KListItem>
 
-            <KListItem title="Status" isLast={true}>
+            <KListItem>
+              <KText>Status</KText>
               <View style={styles.checkboxContainer}>
                 <KCheckbox checked={currentCompleted} onChange={(checked) => updateField("completed", checked)} />
                 <KText style={styles.statusLabel}>Completed</KText>
@@ -119,18 +116,13 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
           </KListSection>
 
           <KListSection title="Dates">
-            <KListItem title="Start Date" isLast={false}>
-              <KInput
-                defaultValue={currentStartDate || ""}
-                onChangeText={(text) => updateField("start_date", text)}
-                placeholder="YYYY-MM-DD"
-                variant="ghost"
-                style={styles.inlineInput}
-                size="compact"
-              />
+            <KListItem>
+              <KText>Start Date</KText>
+              <KDatePicker trigger={<KText>Select start date</KText>} />
             </KListItem>
 
-            <KListItem title="End Date" isLast={true}>
+            <KListItem>
+              <KText>End Date</KText>
               <KInput
                 defaultValue={currentEndDate || ""}
                 onChangeText={(text) => updateField("end_date", text)}
@@ -165,7 +157,6 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   titleContainer: {
-    marginBottom: 32,
     paddingHorizontal: 4,
   },
   titleWrapper: {

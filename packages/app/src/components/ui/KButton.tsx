@@ -98,10 +98,12 @@ const getVariants = (variant: Variant, theme: Theme): ButtonVariant => {
             borderColor: theme.accentScale[9],
           },
           pressed: {
-            backgroundColor: theme.accentScaleAlpha[2],
+            backgroundColor: theme.accentScaleAlpha[1],
+            borderColor: theme.accentScale[7],
           },
           hovered: {
             backgroundColor: theme.accentScaleAlpha[1],
+            borderColor: theme.accentScale[7],
           },
           disabled: {
             borderColor: theme.grayScale[4],
@@ -109,7 +111,7 @@ const getVariants = (variant: Variant, theme: Theme): ButtonVariant => {
         },
         text: {
           default: {
-            color: theme.accentScale[9],
+            color: theme.grayScale[11],
           },
           disabled: {
             color: theme.grayScaleAlpha[9],
@@ -128,9 +130,7 @@ const getVariants = (variant: Variant, theme: Theme): ButtonVariant => {
           hovered: {
             backgroundColor: theme.accentScaleAlpha[1],
           },
-          disabled: {
-            borderColor: theme.grayScale[4],
-          },
+          disabled: {},
         },
         text: {
           default: {

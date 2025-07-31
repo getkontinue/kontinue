@@ -15,7 +15,7 @@ export function ThemeProvider({ accent, children }: { accent: string; children: 
 
   return (
     <ThemeContext.Provider value={themeColors}>
-      <TextContext.Provider value={{ style: { color: themeColors.accentContrast } }}>{children}</TextContext.Provider>
+      <TextContext.Provider value={{ style: { color: themeColors.grayScale[11] } }}>{children}</TextContext.Provider>
     </ThemeContext.Provider>
   )
 }

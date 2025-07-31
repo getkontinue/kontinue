@@ -2,10 +2,10 @@ import { useState } from "react"
 import { Dimensions, Platform, View } from "react-native"
 
 import { DrawerActions } from "@react-navigation/native"
-import { Tabs, useNavigation } from "expo-router"
+import { router, Tabs, useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { $api } from "@/api"
+import { $api, queryClient } from "@/api"
 import type { components } from "@/api/openapi"
 import { BlurBackgroundView } from "@/components/BlurBackgroundView/BlurBackgroundView"
 import { HapticTab } from "@/components/HapticTab"
@@ -57,6 +57,19 @@ export default function TabLayout() {
     },
   })
 
+  const signOutMutation = $api.useMutation("post", "/users/signout", {
+    onMutate: () => {
+      queryClient.removeQueries({
+        queryKey: ["get", "/users/me"],
+      })
+      queryClient.refetchQueries({
+        queryKey: ["get", "/users/me"],
+      })
+      router.replace("/auth")
+    },
+    onSuccess: () => {},
+  })
+
   return (
     <Tabs
       screenOptions={{
@@ -80,6 +93,14 @@ export default function TabLayout() {
         },
         headerRight: () => (
           <View style={{ marginRight: constants.spacing[2], flexDirection: "row", gap: constants.spacing[1] }}>
+            <KButton
+              variant="ghost"
+              onPress={() => {
+                signOutMutation.mutate({})
+              }}
+            >
+              <KIcon name="search" size="slot" />
+            </KButton>
             <KButton variant="ghost">
               <KIcon name="search" size="slot" />
             </KButton>

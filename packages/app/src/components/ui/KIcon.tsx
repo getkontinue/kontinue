@@ -30,19 +30,31 @@ export const iconMap = {
   navigation: require("@/assets/images/icons/Navigation.png"),
   play: require("@/assets/images/icons/Play.png"),
   "plus circle": require("@/assets/images/icons/PlusCircle.png"),
+  "chevron up": require("@/assets/images/icons/ChevronUp.png"),
+  "chevron up double": require("@/assets/images/icons/ChevronUpDouble.png"),
+  "chevron up triple": require("@/assets/images/icons/ChevronUpTriple.png"),
+  "chevron down": require("@/assets/images/icons/ChevronDown.png"),
+  "chevron down double": require("@/assets/images/icons/ChevronDownDouble.png"),
+  "chevron down triple": require("@/assets/images/icons/ChevronDownTriple.png"),
 } as const
 
 export type IconName = keyof typeof iconMap
 
+export const iconSizes = {
+  regular: constants.spacing[6],
+  slot: constants.spacing[5],
+  "slot-slot": constants.spacing[4],
+}
+
 export interface IconProps {
-  size?: "regular" | "slot"
+  size?: keyof typeof iconSizes
   name: IconName
   style?: ImageStyle
   color?: string
 }
 
 export function KIcon({ size = "regular", name, style, color }: IconProps) {
-  const pxSize = size === "slot" ? constants.spacing[5] : constants.spacing[6]
+  const pxSize = iconSizes[size] || iconSizes.regular
 
   return <Image source={iconMap[name]} style={[{ width: pxSize, height: pxSize }, style]} tintColor={color} />
 }

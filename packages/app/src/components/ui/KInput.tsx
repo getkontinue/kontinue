@@ -125,8 +125,8 @@ function InputBase({ ref, children, variant = "primary", size = "regular", style
 
   const childArray = Children.toArray(children)
   const slotIndex = childArray.findIndex((child) => {
-    // @ts-ignore
-    return (child as React.ReactElement).type === InputSlot
+    // biome-ignore lint/suspicious/noDoubleEquals: has to check non-strict
+    return (child as React.ReactElement).type == InputSlot
   })
 
   const sizeStyles = useMemo(() => {

@@ -1,14 +1,4 @@
-import {
-  ActivityIndicator,
-  Dimensions,
-  Platform,
-  Pressable,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  View,
-  type ViewProps,
-} from "react-native"
+import { ActivityIndicator, Dimensions, Platform, Pressable, StyleSheet, View, type ViewProps } from "react-native"
 
 import { router, type ScreenProps } from "expo-router"
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from "react-native-reanimated"
@@ -22,7 +12,6 @@ type KModalProps = {
 }
 
 const { width, height } = Dimensions.get("window")
-console.log(width)
 export function KModal({ children, style, loading }: KModalProps) {
   if (Platform.OS === "web") {
     return (
@@ -73,19 +62,17 @@ export function KModal({ children, style, loading }: KModalProps) {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <View style={[styles.container, style]}>
-        <View style={styles.indicator} />
-        {loading ? (
-          <ActivityIndicator
-            size="large"
-            style={{ marginTop: constants.spacing[6], marginBottom: constants.spacing[4] }}
-          />
-        ) : (
-          children
-        )}
-      </View>
-    </SafeAreaView>
+    <View style={[styles.container, style]}>
+      <View style={styles.indicator} />
+      {loading ? (
+        <ActivityIndicator
+          size="large"
+          style={{ marginTop: constants.spacing[6], marginBottom: constants.spacing[4] }}
+        />
+      ) : (
+        children
+      )}
+    </View>
   )
 }
 

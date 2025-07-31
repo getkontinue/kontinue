@@ -4,7 +4,7 @@ import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from "r
 import { TextContext } from "@/theme/contexts/TextContext"
 
 export interface TextProps extends RNTextProps {
-  style?: TextStyle | TextStyle[]
+  style?: TextStyle | (TextStyle | undefined)[]
   children: React.ReactNode
 }
 
