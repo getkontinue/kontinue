@@ -25,6 +25,7 @@ mod utils;
 
 use crate::routes::{projects, tasks, uploads, users, workspaces};
 use crate::schemas::Schema;
+use crate::utils::job_queue::JobQueue;
 use crate::utils::storage::{StorageDriver, create_storage_driver};
 
 #[derive(Debug)]
@@ -41,6 +42,7 @@ pub struct SharedState {
     db: Arc<Pool>,
     settings: Arc<Config>,
     storage: Arc<StorageDriver>,
+    job_queue: Arc<JobQueue>,
 }
 
 #[tokio::main]
@@ -100,6 +102,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .await?;
         db.execute("DROP TABLE IF EXISTS task_user_assignments", &[])
             .await?;
+        db.execute("DROP TABLE IF EXISTS task_media", &[]).await?;
         db.execute("DROP TABLE IF EXISTS tasks", &[]).await?;
         db.execute("DROP TABLE IF EXISTS users", &[]).await?;
         db.execute("DROP TABLE IF EXISTS project_lanes", &[])
@@ -153,10 +156,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let storage_driver =
         create_storage_driver(&settings).expect("Failed to initialize storage driver");
 
+    let max_workers = settings.get_int("job_queue.max_workers").unwrap_or(4) as usize;
+    let job_queue = JobQueue::new(max_workers, Arc::new(pool.clone()));
+
     let state = SharedState {
         db: Arc::new(pool),
         settings: Arc::new(settings),
         storage: Arc::new(storage_driver),
+        job_queue: Arc::new(job_queue),
     };
 
     let cors_origin = state

@@ -24,7 +24,7 @@ fn create_table(table_name: &str, vec: Vec<(&'static str, &'static str)>) -> Str
     )
 }
 
-pub use job_schema::Job;
+pub use job_schema::{Job, JobRequest, JobStatus, JobTypeEnum, MediaJobData};
 pub use label_schema::Label;
 pub use project_lane_schema::ProjectLane;
 pub use project_schema::Project;

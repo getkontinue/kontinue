@@ -1,6 +1,6 @@
 use axum::{
     Extension, Json,
-    extract::{Multipart, Path, State},
+    extract::{Path, State},
     middleware::from_fn_with_state,
 };
 use chrono::{DateTime, Utc};
@@ -282,7 +282,7 @@ async fn update_task(
     axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<TaskUpdateRequest>,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let mut db = state.db.get().await.unwrap();
+    let db = state.db.get().await.unwrap();
     let roles = user.roles.get(&user.wid);
     let is_assigned: bool = db
         .query_opt(
@@ -962,12 +962,14 @@ async fn list_task_media(
             id: row.get("id"),
             task_id: row.get("task_id"),
             file_name: row.get("file_name"),
-            file_path: row.get("file_path"),
+            file_url: row.get("file_path"),
             file_type: row.get("file_type"),
             mime_type: row.get("mime_type"),
             file_size: row.get("file_size"),
             created_at: row.get("created_at"),
             updated_at: row.get("updated_at"),
+            blurhash: row.get("blurhash"),
+            thumbnail_url: row.get("thumbnail_path"),
         });
     }
 

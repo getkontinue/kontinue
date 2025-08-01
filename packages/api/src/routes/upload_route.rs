@@ -6,8 +6,13 @@ use jsonwebtoken::{DecodingKey, Validation, decode};
 
 use crate::{
     SharedState,
+    row_ext::RowExt,
     schemas::TaskMediaResponse,
     utils::{errors::AppError, storage::UploadToken},
+};
+use crate::{
+    schemas::{JobTypeEnum, MediaJobData},
+    utils::image_processor::generate_blurhash,
 };
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -119,14 +124,49 @@ async fn upload_via_signed_url(
             AppError::InternalServerError("Failed to save media record")
         })?;
 
+    let media_id = row.get_uuid("id").map_err(|_| {
+        tracing::error!("Failed to get media ID from database row");
+        AppError::InternalServerError("Failed to get media ID")
+    })?;
+
+    // Create background jobs for image processing if it's an image
+    if file_type == "image" {
+        let job_data = MediaJobData {
+            file_path: file_path.clone(),
+            mime_type: Some(mime_type.clone()),
+        };
+        let job_data_json = serde_json::to_value(&job_data).map_err(|e| {
+            tracing::error!("Failed to serialize job data: {}", e);
+            AppError::InternalServerError("Failed to serialize job data")
+        })?;
+
+        // Create thumbnail generation job
+        if let Err(e) = state
+            .job_queue
+            .create_job(
+                wid,
+                JobTypeEnum::GenerateThumbnail,
+                media_id,
+                job_data_json.clone(),
+            )
+            .await
+        {
+            tracing::warn!("Failed to create thumbnail job: {}", e);
+        }
+
+        generate_blurhash(state.db, media_id, &file_path).await.ok();
+    }
+
     let media = TaskMediaResponse {
         id: row.get("id"),
         task_id: row.get("task_id"),
         file_name: row.get("file_name"),
-        file_path: row.get("file_path"),
+        file_url: row.get("file_path"),
         file_type: row.get("file_type"),
         mime_type: row.get("mime_type"),
         file_size: row.get("file_size"),
+        blurhash: row.get("blurhash"),
+        thumbnail_url: row.get("thumbnail_path"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     };

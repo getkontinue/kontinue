@@ -1853,14 +1853,20 @@
           "id",
           "task_id",
           "file_name",
-          "file_path",
           "file_type",
+          "file_url",
           "mime_type",
           "file_size",
           "created_at",
           "updated_at"
         ],
         "properties": {
+          "blurhash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -1868,14 +1874,14 @@
           "file_name": {
             "type": "string"
           },
-          "file_path": {
-            "type": "string"
-          },
           "file_size": {
             "type": "integer",
             "format": "int64"
           },
           "file_type": {
+            "type": "string"
+          },
+          "file_url": {
             "type": "string"
           },
           "id": {
@@ -1888,6 +1894,12 @@
           "task_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "thumbnail_url": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "updated_at": {
             "type": "string",

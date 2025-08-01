@@ -1,9 +1,41 @@
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
+
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub enum TaskPriority {
+    #[serde(rename = "lowest")]
+    Lowest,
+    #[serde(rename = "lower")]
+    Lower,
+    #[serde(rename = "low")]
+    Low,
+    #[serde(rename = "default")]
+    Default,
+    #[serde(rename = "high")]
+    High,
+    #[serde(rename = "higher")]
+    Higher,
+    #[serde(rename = "highest")]
+    Highest,
+}
+
+impl TaskPriority {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TaskPriority::Lowest => "lowest",
+            TaskPriority::Lower => "lower",
+            TaskPriority::Low => "low",
+            TaskPriority::Default => "default",
+            TaskPriority::High => "high",
+            TaskPriority::Higher => "higher",
+            TaskPriority::Highest => "highest",
+        }
+    }
+}
 
 #[derive(ToSchema, Serialize)]
 pub struct RepeatInterval {
@@ -23,7 +55,7 @@ pub struct Task {
     pub description: String,
     pub description_json: serde_json::Value,
     pub completed: bool,
-    pub priority: String,
+    pub priority: TaskPriority,
     pub task_order: i32,
     pub repeat_interval: Option<RepeatInterval>,
     pub start_date: DateTime<Utc>,
@@ -46,7 +78,10 @@ impl Schema for Task {
                 ("description", "TEXT NOT NULL DEFAULT ''"),
                 ("description_json", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
                 ("completed", "BOOLEAN NOT NULL DEFAULT FALSE"),
-                ("priority", "TEXT NOT NULL DEFAULT 'default'"),
+                (
+                    "priority",
+                    "TEXT NOT NULL CHECK (priority IN ('lowest', 'lower', 'low', 'default', 'high', 'higher', 'highest')) DEFAULT 'default'",
+                ),
                 ("task_order", "INTEGER NOT NULL DEFAULT 0"),
                 ("repeat_interval", "JSONB"),
                 ("start_date", "TIMESTAMPTZ"),

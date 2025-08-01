@@ -1,0 +1,280 @@
+use deadpool_postgres::Pool;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::Semaphore;
+use tokio::task::JoinHandle;
+use tokio::time::sleep;
+use tracing::{error, info, warn};
+use uuid::Uuid;
+
+use crate::schemas::{JobStatus, JobTypeEnum, MediaJobData};
+
+pub struct JobQueue {
+    db_pool: Arc<Pool>,
+    workers: Vec<JoinHandle<()>>,
+    shutdown_signal: tokio::sync::broadcast::Sender<()>,
+}
+
+pub struct JobWorker {
+    id: usize,
+    db_pool: Arc<Pool>,
+    semaphore: Arc<Semaphore>,
+    shutdown_receiver: tokio::sync::broadcast::Receiver<()>,
+}
+
+impl JobQueue {
+    pub fn new(max_workers: usize, db_pool: Arc<Pool>) -> Self {
+        let (shutdown_signal, _) = tokio::sync::broadcast::channel(1);
+        let semaphore = Arc::new(Semaphore::new(max_workers));
+
+        let mut workers = Vec::new();
+
+        for i in 0..max_workers {
+            let worker = JobWorker {
+                id: i,
+                db_pool: db_pool.clone(),
+                semaphore: semaphore.clone(),
+                shutdown_receiver: shutdown_signal.subscribe(),
+            };
+
+            let handle = tokio::spawn(worker.run());
+            workers.push(handle);
+        }
+
+        info!("Started job queue with {} workers", max_workers);
+
+        Self {
+            db_pool,
+            workers,
+            shutdown_signal,
+        }
+    }
+
+    pub async fn create_job(
+        &self,
+        wid: Uuid,
+        job_type: JobTypeEnum,
+        entity_id: Uuid,
+        job_data: serde_json::Value,
+    ) -> Result<Uuid, String> {
+        let db = self.db_pool.get().await.map_err(|e| {
+            error!("Failed to get database connection: {}", e);
+            format!("Database connection failed: {e}")
+        })?;
+
+        let job_id = Uuid::new_v4();
+
+        db.execute(
+            "INSERT INTO jobs (id, wid, job_type, status, entity_id, job_data) VALUES ($1, $2, $3, $4, $5, $6)",
+            &[
+                &job_id,
+                &wid,
+                &job_type.as_str(),
+                &JobStatus::Pending.as_str(),
+                &entity_id,
+                &job_data,
+            ],
+        )
+        .await
+        .map_err(|e| {
+            error!("Failed to create job: {}", e);
+            format!("Failed to create job: {e}")
+        })?;
+
+        info!(
+            "Created job {} of type {:?} for entity {}",
+            job_id, job_type, entity_id
+        );
+        Ok(job_id)
+    }
+
+    pub async fn shutdown(self) {
+        let _ = self.shutdown_signal.send(());
+
+        for worker in self.workers {
+            if let Err(e) = worker.await {
+                error!("Worker shutdown error: {}", e);
+            }
+        }
+
+        info!("Job queue shut down");
+    }
+}
+
+impl JobWorker {
+    async fn run(mut self) {
+        info!("Job worker {} started", self.id);
+
+        loop {
+            tokio::select! {
+                _ = self.shutdown_receiver.recv() => {
+                    info!("Job worker {} received shutdown signal", self.id);
+                    break;
+                }
+                _ = self.work_loop() => {
+                    // work_loop returned, continue unless shutdown
+                }
+            }
+        }
+
+        info!("Job worker {} shut down", self.id);
+    }
+
+    async fn work_loop(&self) {
+        // Acquire semaphore permit (limit concurrent jobs)
+        let _permit = self.semaphore.acquire().await.unwrap();
+
+        // Look for pending jobs
+        match self.get_next_job().await {
+            Ok(Some((job_id, job_type, entity_id, job_data))) => {
+                info!("Worker {} processing job {}: {}", self.id, job_id, job_type);
+
+                // Mark job as running
+                if let Err(e) = self
+                    .update_job_status(job_id, JobStatus::Running, None, None)
+                    .await
+                {
+                    error!("Failed to mark job {} as running: {}", job_id, e);
+                    return;
+                }
+
+                // Process the job
+                let result = self.process_job(&job_type, entity_id, &job_data).await;
+
+                // Update job status based on result
+                match result {
+                    Ok(result_data) => {
+                        if let Err(e) = self
+                            .update_job_status(
+                                job_id,
+                                JobStatus::Completed,
+                                Some(result_data),
+                                None,
+                            )
+                            .await
+                        {
+                            error!("Failed to mark job {} as completed: {}", job_id, e);
+                        }
+                    }
+                    Err(error_msg) => {
+                        if let Err(e) = self
+                            .update_job_status(
+                                job_id,
+                                JobStatus::Failed,
+                                None,
+                                Some(error_msg.clone()),
+                            )
+                            .await
+                        {
+                            error!("Failed to mark job {} as failed: {}", job_id, e);
+                        }
+                        error!("Job {} failed: {}", job_id, error_msg);
+                    }
+                }
+            }
+            Ok(None) => {
+                // No pending jobs, sleep for a bit
+                sleep(Duration::from_secs(1)).await;
+            }
+            Err(e) => {
+                error!("Worker {} failed to get next job: {}", self.id, e);
+                sleep(Duration::from_secs(5)).await;
+            }
+        }
+    }
+
+    async fn get_next_job(
+        &self,
+    ) -> Result<Option<(Uuid, String, Uuid, serde_json::Value)>, String> {
+        let db = self
+            .db_pool
+            .get()
+            .await
+            .map_err(|e| format!("Database connection failed: {e}"))?;
+
+        // Get the oldest pending job and lock it atomically
+        let rows = db
+            .query(
+                "UPDATE jobs SET status = 'running', started_at = NOW()
+             WHERE id = (
+                 SELECT id FROM jobs
+                 WHERE status = 'pending'
+                 ORDER BY created_at ASC
+                 LIMIT 1
+                 FOR UPDATE SKIP LOCKED
+             )
+             RETURNING id, job_type, entity_id, job_data",
+                &[],
+            )
+            .await
+            .map_err(|e| format!("Failed to get next job: {}", e))?;
+
+        if rows.is_empty() {
+            return Ok(None);
+        }
+
+        let row = &rows[0];
+        Ok(Some((
+            row.get("id"),
+            row.get("job_type"),
+            row.get("entity_id"),
+            row.get("job_data"),
+        )))
+    }
+
+    async fn update_job_status(
+        &self,
+        job_id: Uuid,
+        status: JobStatus,
+        result: Option<serde_json::Value>,
+        error_message: Option<String>,
+    ) -> Result<(), String> {
+        let db = self
+            .db_pool
+            .get()
+            .await
+            .map_err(|e| format!("Database connection failed: {}", e))?;
+
+        let finished_at = match status {
+            JobStatus::Completed | JobStatus::Failed => Some("NOW()"),
+            _ => None,
+        };
+
+        let query = if finished_at.is_some() {
+            "UPDATE jobs SET status = $1, result = $2, error_message = $3, finished_at = NOW() WHERE id = $4"
+        } else {
+            "UPDATE jobs SET status = $1, result = $2, error_message = $3 WHERE id = $4"
+        };
+
+        db.execute(query, &[&status.as_str(), &result, &error_message, &job_id])
+            .await
+            .map_err(|e| format!("Failed to update job status: {}", e))?;
+
+        Ok(())
+    }
+
+    async fn process_job(
+        &self,
+        job_type: &str,
+        entity_id: Uuid,
+        job_data: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        match job_type {
+            "generate_thumbnail" => {
+                let data: MediaJobData = serde_json::from_value(job_data.clone())
+                    .map_err(|e| format!("Invalid job data: {}", e))?;
+
+                super::image_processor::generate_thumbnail(
+                    self.db_pool.clone(),
+                    entity_id,
+                    &data.file_path,
+                    data.mime_type.as_deref().unwrap_or(""),
+                )
+                .await?;
+
+                Ok(serde_json::json!({"thumbnail_generated": true}))
+            }
+            _ => Err(format!("Unknown job type: {}", job_type)),
+        }
+    }
+}
