@@ -653,6 +653,127 @@
         }
       }
     },
+    "/tasks/{id}/media": {
+      "get": {
+        "tags": [
+          "Task"
+        ],
+        "description": "List all media attachments for a task.",
+        "operationId": "list_task_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Task ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of media attachments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskMediaResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}/media/signed-upload": {
+      "post": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Generate a signed URL for uploading media to a task.",
+        "operationId": "generate_signed_upload_url",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Task ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateSignedUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed upload URL generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedUploadUrl"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Task not found"
+          }
+        }
+      }
+    },
+    "/tasks/{id}/media/{media_id}": {
+      "delete": {
+        "tags": [
+          "Task"
+        ],
+        "description": "Delete a media attachment from a task.",
+        "operationId": "delete_task_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Task ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "media_id",
+            "in": "path",
+            "description": "Media ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Media deleted successfully"
+          },
+          "404": {
+            "description": "Task or media not found"
+          }
+        }
+      }
+    },
     "/tasks/{id}/move": {
       "post": {
         "tags": [
@@ -817,6 +938,60 @@
           },
           "404": {
             "description": "Task or user not found"
+          }
+        }
+      }
+    },
+    "/uploads/{token}": {
+      "put": {
+        "tags": [
+          "Upload"
+        ],
+        "description": "Upload file using a signed JWT token (local storage only).",
+        "operationId": "upload_via_signed_url",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "JWT upload token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "File data",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "File uploaded successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMediaResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid token or file data"
+          },
+          "401": {
+            "description": "Invalid or expired token"
           }
         }
       }
@@ -1302,6 +1477,21 @@
           }
         }
       },
+      "GenerateSignedUploadRequest": {
+        "type": "object",
+        "required": [
+          "file_name",
+          "file_type"
+        ],
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "file_type": {
+            "type": "string"
+          }
+        }
+      },
       "LabelCreateRequest": {
         "type": "object",
         "required": [
@@ -1607,6 +1797,31 @@
           }
         }
       },
+      "SignedUploadUrl": {
+        "type": "object",
+        "required": [
+          "upload_url",
+          "method",
+          "headers"
+        ],
+        "properties": {
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "method": {
+            "type": "string"
+          },
+          "upload_url": {
+            "type": "string"
+          }
+        }
+      },
       "TaskCreateRequest": {
         "type": "object",
         "required": [
@@ -1629,6 +1844,54 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "TaskMediaResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "file_name",
+          "file_path",
+          "file_type",
+          "mime_type",
+          "file_size",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "file_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "file_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

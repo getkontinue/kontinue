@@ -1,9 +1,10 @@
 use axum::{
     Extension, Json,
-    extract::{Path, State},
+    extract::{Multipart, Path, State},
     middleware::from_fn_with_state,
 };
 use chrono::{DateTime, Utc};
+
 use serde::{Deserialize, Serialize};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -13,7 +14,8 @@ use crate::{
     SharedState,
     middlewares::{self, auth::SessionUser},
     row_ext::RowExt,
-    utils::errors::AppError,
+    schemas::TaskMediaResponse,
+    utils::{errors::AppError, storage::SignedUploadUrl},
 };
 
 pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
@@ -30,6 +32,9 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
         .routes(routes!(add_relation))
         .routes(routes!(remove_relation))
         .routes(routes!(move_task))
+        .routes(routes!(list_task_media))
+        .routes(routes!(delete_task_media))
+        .routes(routes!(generate_signed_upload_url))
         .route_layer(from_fn_with_state(state.clone(), middlewares::auth))
 }
 
@@ -914,4 +919,161 @@ async fn move_task(
     })?;
 
     Ok(axum::http::StatusCode::OK)
+}
+
+#[utoipa::path(
+    get,
+    path = "/{id}/media",
+    tag = "Task",
+    params(("id" = Uuid, Path, description = "Task ID")),
+    description = "List all media attachments for a task.",
+    responses((status = 200, body = [TaskMediaResponse], description = "List of media attachments"))
+)]
+async fn list_task_media(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Path(task_id): Path<Uuid>,
+) -> Result<Json<Vec<TaskMediaResponse>>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Verify task exists and user has access
+    let _task = db
+        .query_one(
+            "SELECT id FROM tasks WHERE id = $1 AND wid = $2",
+            &[&task_id, &user.wid],
+        )
+        .await
+        .map_err(|_| AppError::NotFound("Task not found"))?;
+
+    let rows = db
+        .query(
+            "SELECT * FROM task_media WHERE task_id = $1 AND wid = $2 ORDER BY created_at ASC",
+            &[&task_id, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to list task media: {e}");
+            AppError::InternalServerError("Failed to list task media")
+        })?;
+
+    let mut media = Vec::with_capacity(rows.len());
+    for row in rows {
+        media.push(TaskMediaResponse {
+            id: row.get("id"),
+            task_id: row.get("task_id"),
+            file_name: row.get("file_name"),
+            file_path: row.get("file_path"),
+            file_type: row.get("file_type"),
+            mime_type: row.get("mime_type"),
+            file_size: row.get("file_size"),
+            created_at: row.get("created_at"),
+            updated_at: row.get("updated_at"),
+        });
+    }
+
+    Ok(Json(media))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/{id}/media/{media_id}",
+    tag = "Task",
+    params(
+        ("id" = Uuid, Path, description = "Task ID"),
+        ("media_id" = Uuid, Path, description = "Media ID")
+    ),
+    description = "Delete a media attachment from a task.",
+    responses(
+        (status = 204, description = "Media deleted successfully"),
+        (status = 404, description = "Task or media not found")
+    )
+)]
+async fn delete_task_media(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Path((task_id, media_id)): Path<(Uuid, Uuid)>,
+) -> Result<axum::http::StatusCode, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Get media record and verify access
+    let media_row = db
+        .query_one(
+            "SELECT file_path FROM task_media WHERE id = $1 AND task_id = $2 AND wid = $3",
+            &[&media_id, &task_id, &user.wid],
+        )
+        .await
+        .map_err(|_| AppError::NotFound("Media not found"))?;
+
+    let file_path: String = media_row.get("file_path");
+
+    // Delete file from storage
+    if let Err(e) = state.storage.delete(&file_path).await {
+        tracing::warn!("Failed to delete file from storage: {:?}", e);
+        // Continue with database deletion even if file deletion fails
+    }
+
+    // Delete from database
+    db.execute(
+        "DELETE FROM task_media WHERE id = $1 AND task_id = $2 AND wid = $3",
+        &[&media_id, &task_id, &user.wid],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to delete media record: {e}");
+        AppError::InternalServerError("Failed to delete media record")
+    })?;
+
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct GenerateSignedUploadRequest {
+    pub file_name: String,
+    pub file_type: String,
+}
+
+#[utoipa::path(
+    post,
+    path = "/{id}/media/signed-upload",
+    tag = "Task",
+    params(("id" = Uuid, Path, description = "Task ID")),
+    description = "Generate a signed URL for uploading media to a task.",
+    request_body = GenerateSignedUploadRequest,
+    responses(
+        (status = 200, body = SignedUploadUrl, description = "Signed upload URL generated"),
+        (status = 404, description = "Task not found")
+    )
+)]
+async fn generate_signed_upload_url(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Path(task_id): Path<Uuid>,
+    Json(payload): Json<GenerateSignedUploadRequest>,
+) -> Result<Json<SignedUploadUrl>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Verify task exists and user has access
+    let _task = db
+        .query_one(
+            "SELECT id FROM tasks WHERE id = $1 AND wid = $2",
+            &[&task_id, &user.wid],
+        )
+        .await
+        .map_err(|_| AppError::NotFound("Task not found"))?;
+
+    // Generate signed upload URL using storage driver
+    let signed_url = state
+        .storage
+        .generate_signed_upload_url(
+            &payload.file_name,
+            &payload.file_type,
+            task_id,
+            &state.settings,
+        )
+        .map_err(|e| {
+            tracing::error!("Failed to generate signed upload URL: {:?}", e);
+            AppError::InternalServerError("Failed to generate signed upload URL")
+        })?;
+
+    Ok(Json(signed_url))
 }

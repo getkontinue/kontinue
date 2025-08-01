@@ -9,10 +9,6 @@
       "path": "packages/app"
     },
     {
-      "name": "🚀 ui",
-      "path": "packages/ui"
-    },
-    {
       "name": "🚀 api",
       "path": "packages/api"
     },

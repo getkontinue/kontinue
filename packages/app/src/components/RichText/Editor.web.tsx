@@ -1,6 +1,5 @@
 import { useEffect, useImperativeHandle, useMemo } from "react"
 
-import { Underline } from "@tiptap/extension-underline"
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import { StarterKit } from "@tiptap/starter-kit"
 
@@ -14,7 +13,7 @@ import {
 
 import "./editor.css"
 
-const extensions = [StarterKit, Underline]
+const extensions = [StarterKit]
 
 export function Editor({ editorContent, setEditorContent, editorState, setEditorState, ref }: RichTextEditorProps) {
   const editor = useEditor({

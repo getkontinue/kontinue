@@ -4,6 +4,23 @@
  */
 
 export type paths = {
+    "/api/upload/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Upload file using a signed JWT token (local storage only). */
+        put: operations["upload_via_signed_url"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects": {
         parameters: {
             query?: never;
@@ -176,6 +193,58 @@ export type paths = {
         /** @description Assign a user to a task. Only owner, admin, or projectManager can assign. */
         post: operations["assign_task"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List all media attachments for a task. */
+        get: operations["list_task_media"];
+        put?: never;
+        /** @description Upload media attachment to a task. */
+        post: operations["upload_task_media"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/media/signed-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Generate a signed URL for uploading media to a task. */
+        post: operations["generate_signed_upload_url"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Delete a media attachment from a task. */
+        delete: operations["delete_task_media"];
         options?: never;
         head?: never;
         patch?: never;
@@ -433,6 +502,10 @@ export type components = {
             /** Format: uuid */
             user_id: string;
         };
+        GenerateSignedUploadRequest: {
+            file_name: string;
+            file_type: string;
+        };
         LabelCreateRequest: {
             color?: string | null;
             name: string;
@@ -524,12 +597,36 @@ export type components = {
             /** Format: uuid */
             related_task_id: string;
         };
+        SignedUploadUrl: {
+            file_path: string;
+            headers: {
+                [key: string]: string;
+            };
+            method: string;
+            upload_url: string;
+        };
         TaskCreateRequest: {
             /** Format: uuid */
             id?: string | null;
             /** Format: uuid */
             project_id?: string | null;
             title: string;
+        };
+        TaskMediaResponse: {
+            /** Format: date-time */
+            created_at: string;
+            file_name: string;
+            file_path: string;
+            /** Format: int64 */
+            file_size: number;
+            file_type: string;
+            /** Format: uuid */
+            id: string;
+            mime_type: string;
+            /** Format: uuid */
+            task_id: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         TaskResponse: {
             completed: boolean;
@@ -653,6 +750,48 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    upload_via_signed_url: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description JWT upload token */
+                token: string;
+            };
+            cookie?: never;
+        };
+        /** @description File data */
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            /** @description File uploaded successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMediaResponse"];
+                };
+            };
+            /** @description Invalid token or file data */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create_project: {
         parameters: {
             query?: never;
@@ -1234,6 +1373,135 @@ export interface operations {
                 content?: never;
             };
             /** @description Task or user not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_task_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Task ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of media attachments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMediaResponse"][];
+                };
+            };
+        };
+    };
+    upload_task_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Task ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description File data */
+        requestBody: {
+            content: {
+                "multipart/form-data": number[];
+            };
+        };
+        responses: {
+            /** @description Media uploaded successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMediaResponse"];
+                };
+            };
+            /** @description Invalid file or missing data */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    generate_signed_upload_url: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Task ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateSignedUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed upload URL generated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedUploadUrl"];
+                };
+            };
+            /** @description Task not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_task_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Task ID */
+                id: string;
+                /** @description Media ID */
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media deleted successfully */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task or media not found */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -23,8 +23,9 @@ mod routes;
 mod schemas;
 mod utils;
 
-use crate::routes::{projects, tasks, users, workspaces};
+use crate::routes::{projects, tasks, uploads, users, workspaces};
 use crate::schemas::Schema;
+use crate::utils::storage::{StorageDriver, create_storage_driver};
 
 #[derive(Debug)]
 struct IDError;
@@ -39,6 +40,7 @@ impl std::fmt::Display for IDError {
 pub struct SharedState {
     db: Arc<Pool>,
     settings: Arc<Config>,
+    storage: Arc<StorageDriver>,
 }
 
 #[tokio::main]
@@ -115,6 +117,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     db.execute(&schemas::Job::table_definition(), &[]).await?;
     db.execute(&schemas::User::table_definition(), &[]).await?;
     db.execute(&schemas::Task::table_definition(), &[]).await?;
+    db.execute(&schemas::TaskMedia::table_definition(), &[])
+        .await?;
     db.execute(&schemas::Project::table_definition(), &[])
         .await?;
     db.execute(&schemas::ProjectLane::table_definition(), &[])
@@ -146,9 +150,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get_string("openapi.path")
         .unwrap_or_else(|_| "openapi.json".to_string());
 
+    let storage_driver =
+        create_storage_driver(&settings).expect("Failed to initialize storage driver");
+
     let state = SharedState {
         db: Arc::new(pool),
         settings: Arc::new(settings),
+        storage: Arc::new(storage_driver),
     };
 
     let cors_origin = state
@@ -161,6 +169,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nest("/workspaces", workspaces::get_routes(&state))
         .nest("/projects", projects::get_routes(&state))
         .nest("/tasks", tasks::get_routes(&state))
+        .nest("/uploads", uploads::get_upload_routes(&state))
         .layer(ClientIpSource::ConnectInfo.into_extension())
         .layer(CompressionLayer::new())
         .layer(

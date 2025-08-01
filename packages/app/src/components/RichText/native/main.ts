@@ -1,5 +1,4 @@
 import { Editor } from "@tiptap/core"
-import { Underline } from "@tiptap/extension-underline"
 import { StarterKit } from "@tiptap/starter-kit"
 
 import {
@@ -35,7 +34,7 @@ function sendMessageFromWebView(params: WebViewMessage) {
 try {
   const editor = new Editor({
     element: document.getElementById("editor")!,
-    extensions: [StarterKit, Underline],
+    extensions: [StarterKit],
     onCreate: () => {
       sendMessageFromWebView({ kind: "editorInitialised" })
     },
