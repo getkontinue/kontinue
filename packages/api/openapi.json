@@ -724,7 +724,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SignedUploadUrl"
+                  "$ref": "#/components/schemas/SignedUploadUrlResponse"
                 }
               }
             }
@@ -942,7 +942,80 @@
         }
       }
     },
-    "/uploads/{token}": {
+    "/uploads/download/{*file_key}": {
+      "get": {
+        "tags": [
+          "Upload"
+        ],
+        "description": "Download a media file by its key.",
+        "operationId": "download_file",
+        "parameters": [
+          {
+            "name": "file_key",
+            "in": "path",
+            "description": "File key to download",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File downloaded successfully"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "File not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/uploads/finish/{id}": {
+      "post": {
+        "tags": [
+          "Upload"
+        ],
+        "description": "Indicate that the upload is complete for a media file.",
+        "operationId": "finish_upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "File uploaded successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskMediaResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid token or file data"
+          },
+          "401": {
+            "description": "Invalid or expired token"
+          }
+        }
+      }
+    },
+    "/uploads/store/{token}": {
       "put": {
         "tags": [
           "Upload"
@@ -1481,11 +1554,16 @@
         "type": "object",
         "required": [
           "file_name",
-          "file_type"
+          "file_type",
+          "file_size"
         ],
         "properties": {
           "file_name": {
             "type": "string"
+          },
+          "file_size": {
+            "type": "integer",
+            "format": "int64"
           },
           "file_type": {
             "type": "string"
@@ -1797,9 +1875,10 @@
           }
         }
       },
-      "SignedUploadUrl": {
+      "SignedUploadUrlResponse": {
         "type": "object",
         "required": [
+          "media_id",
           "upload_url",
           "method",
           "headers"
@@ -1813,6 +1892,10 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "media_id": {
+            "type": "string",
+            "format": "uuid"
           },
           "method": {
             "type": "string"
@@ -1854,8 +1937,9 @@
           "task_id",
           "file_name",
           "file_type",
-          "file_url",
           "mime_type",
+          "status",
+          "file_url",
           "file_size",
           "created_at",
           "updated_at"
@@ -1889,6 +1973,9 @@
             "format": "uuid"
           },
           "mime_type": {
+            "type": "string"
+          },
+          "status": {
             "type": "string"
           },
           "task_id": {

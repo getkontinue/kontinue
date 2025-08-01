@@ -28,7 +28,8 @@ pub enum StorageDriver {
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
-pub struct SignedUploadUrl {
+pub struct SignedUploadUrlResponse {
+    pub media_id: Uuid,
     pub upload_url: String,
     pub method: String,
     pub headers: HashMap<String, String>,
@@ -36,8 +37,7 @@ pub struct SignedUploadUrl {
 
 #[derive(Serialize, Deserialize)]
 pub struct UploadToken {
-    pub task_id: Uuid,
-    pub file_name: String,
+    pub file_key: String,
     pub file_type: String,
     pub exp: i64,
 }
@@ -45,13 +45,19 @@ pub struct UploadToken {
 impl StorageDriver {
     pub async fn store(
         &self,
+        file_key: &PathBuf,
         file_data: &Vec<u8>,
-        file_name: &str,
-        task_id: Uuid,
     ) -> Result<String, StorageError> {
         match self {
-            StorageDriver::Local(driver) => driver.store(file_data, file_name, task_id).await,
-            StorageDriver::S3(driver) => driver.store(file_data, file_name, task_id).await,
+            StorageDriver::Local(driver) => driver.store(file_key, file_data).await,
+            StorageDriver::S3(driver) => driver.store(file_key, file_data).await,
+        }
+    }
+
+    pub async fn load(&self, file_path: &str) -> Result<Vec<u8>, StorageError> {
+        match self {
+            StorageDriver::Local(driver) => driver.load(file_path).await,
+            StorageDriver::S3(driver) => driver.load(file_path).await,
         }
     }
 
@@ -71,17 +77,16 @@ impl StorageDriver {
 
     pub fn generate_signed_upload_url(
         &self,
-        file_name: &str,
+        file_key: &PathBuf,
         file_type: &str,
-        task_id: Uuid,
         config: &Config,
-    ) -> Result<SignedUploadUrl, StorageError> {
+    ) -> Result<String, StorageError> {
         match self {
             StorageDriver::Local(driver) => {
-                driver.generate_signed_upload_url(file_name, file_type, task_id, config)
+                driver.generate_signed_upload_url(file_key, file_type, config)
             }
             StorageDriver::S3(driver) => {
-                driver.generate_signed_upload_url(file_name, file_type, task_id, config)
+                driver.generate_signed_upload_url(file_key, file_type, config)
             }
         }
     }
@@ -108,22 +113,23 @@ impl LocalStorageDriver {
 
     pub async fn store(
         &self,
+        file_key: &PathBuf,
         file_data: &Vec<u8>,
-        file_name: &str,
-        task_id: Uuid,
     ) -> Result<String, StorageError> {
         // Create task-specific directory
-        let task_dir = self.base_path.join("tasks").join(task_id.to_string());
-        fs::create_dir_all(&task_dir)?;
+        let file_path = self.base_path.join(file_key);
+        let file_dir = file_path.parent().unwrap();
 
-        // Generate unique filename to avoid conflicts
-        let unique_id = Uuid::new_v4();
-        let unique_filename = format!("{unique_id}_{file_name}");
-
-        let file_path = task_dir.join(&unique_filename);
+        fs::create_dir_all(&file_dir)?;
         fs::write(&file_path, file_data)?;
 
-        Ok(format!("tasks/{task_id}/{unique_filename}"))
+        Ok(file_path.to_string_lossy().to_string())
+    }
+
+    pub async fn load(&self, file_path: &str) -> Result<Vec<u8>, StorageError> {
+        let full_path = self.base_path.join(file_path);
+        let data = fs::read(full_path)?;
+        Ok(data)
     }
 
     pub async fn delete(&self, file_path: &str) -> Result<(), StorageError> {
@@ -133,16 +139,24 @@ impl LocalStorageDriver {
     }
 
     pub fn get_url(&self, file_path: &str) -> String {
-        format!("{}/{}", self.base_url.trim_end_matches('/'), file_path)
+        let base_url_path =
+            std::path::Path::new(self.base_path.to_str().unwrap().trim_start_matches("./"));
+
+        let file_path = base_url_path.join("download").join(file_path);
+
+        format!(
+            "{}/{}",
+            self.base_url.trim_end_matches('/'),
+            file_path.to_string_lossy()
+        )
     }
 
     pub fn generate_signed_upload_url(
         &self,
-        file_name: &str,
+        file_key: &PathBuf,
         file_type: &str,
-        task_id: Uuid,
         config: &Config,
-    ) -> Result<SignedUploadUrl, StorageError> {
+    ) -> Result<String, StorageError> {
         let secret = config
             .get_string("jwt.secret")
             .unwrap_or_else(|_| "secret".to_string());
@@ -150,8 +164,7 @@ impl LocalStorageDriver {
         let exp = (Utc::now() + Duration::minutes(15)).timestamp();
 
         let token_claims = UploadToken {
-            task_id,
-            file_name: file_name.to_string(),
+            file_key: file_key.to_string_lossy().to_string(),
             file_type: file_type.to_string(),
             exp,
         };
@@ -163,16 +176,13 @@ impl LocalStorageDriver {
         )
         .map_err(|e| StorageError::ConfigError(format!("Failed to generate JWT: {e}")))?;
 
-        let upload_url = format!("{}/uploads/{}", self.base_url.trim_end_matches('/'), token);
+        let upload_url = format!(
+            "{}/uploads/store/{}",
+            self.base_url.trim_end_matches('/'),
+            token
+        );
 
-        let mut headers = HashMap::new();
-        headers.insert("Content-Type".to_string(), file_type.to_string());
-
-        Ok(SignedUploadUrl {
-            upload_url,
-            method: "PUT".to_string(),
-            headers,
-        })
+        Ok(upload_url)
     }
 }
 
@@ -204,12 +214,18 @@ impl S3StorageDriver {
 
     pub async fn store(
         &self,
-        _file_data: &Vec<u8>,
-        _file_name: &str,
-        _task_id: Uuid,
+        file_key: &PathBuf,
+        file_data: &Vec<u8>,
     ) -> Result<String, StorageError> {
         // TODO: Implement actual S3 upload using aws-sdk-s3
         // For now, return error indicating S3 is not implemented
+        Err(StorageError::S3Error(
+            "S3 storage not implemented yet".to_string(),
+        ))
+    }
+
+    pub async fn load(&self, _file_path: &str) -> Result<Vec<u8>, StorageError> {
+        // TODO: Implement actual S3 load using aws-sdk-s3
         Err(StorageError::S3Error(
             "S3 storage not implemented yet".to_string(),
         ))
@@ -228,11 +244,10 @@ impl S3StorageDriver {
 
     pub fn generate_signed_upload_url(
         &self,
-        _file_name: &str,
+        file_key: &PathBuf,
         _file_type: &str,
-        _task_id: Uuid,
         _config: &Config,
-    ) -> Result<SignedUploadUrl, StorageError> {
+    ) -> Result<String, StorageError> {
         // TODO: Implement S3 presigned URL generation using aws-sdk-s3
         // For now, return error indicating S3 presigned URLs are not implemented
         Err(StorageError::S3Error(

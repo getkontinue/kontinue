@@ -49,6 +49,8 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
 
   const generateSignedUploadUrl = $api.useMutation("post", "/tasks/{id}/media/signed-upload")
 
+  const finishUpload = $api.useMutation("post", "/uploads/finish/{id}")
+
   const deleteMedia = $api.useMutation("delete", "/tasks/{id}/media/{media_id}", {
     onSuccess: () => {
       $api.invalidateQueries("get", "/tasks/{id}/media")
@@ -82,7 +84,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
     })
   }
 
-  const handleMediaUpload = async (file: { uri: string; type: string; name: string }) => {
+  const handleMediaUpload = async (file: { uri: string; type: string; name: string; size: number }) => {
     try {
       // Step 1: Generate signed upload URL
       const signedUrlResponse = await generateSignedUploadUrl.mutateAsync({
@@ -90,6 +92,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
         body: {
           file_name: file.name,
           file_type: file.type,
+          file_size: file.size,
         },
       })
 
@@ -107,6 +110,10 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
         const text = await uploadResponse.text()
         throw new Error(`Upload failed: ${text}`)
       }
+
+      await finishUpload.mutateAsync({
+        params: { path: { id: signedUrlResponse.media_id } },
+      })
 
       // Invalidate queries to refresh the media list
       $api.invalidateQueries("get", "/tasks/{id}/media")

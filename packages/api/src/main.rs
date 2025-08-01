@@ -157,7 +157,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         create_storage_driver(&settings).expect("Failed to initialize storage driver");
 
     let max_workers = settings.get_int("job_queue.max_workers").unwrap_or(4) as usize;
-    let job_queue = JobQueue::new(max_workers, Arc::new(pool.clone()));
+    let job_queue = JobQueue::new(
+        max_workers,
+        Arc::new(pool.clone()),
+        Arc::new(storage_driver.clone()),
+    );
 
     let state = SharedState {
         db: Arc::new(pool),

@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use axum::{
     Extension, Json,
     extract::{Path, State},
@@ -15,7 +17,7 @@ use crate::{
     middlewares::{self, auth::SessionUser},
     row_ext::RowExt,
     schemas::TaskMediaResponse,
-    utils::{errors::AppError, storage::SignedUploadUrl},
+    utils::{errors::AppError, storage::SignedUploadUrlResponse},
 };
 
 pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
@@ -958,18 +960,33 @@ async fn list_task_media(
 
     let mut media = Vec::with_capacity(rows.len());
     for row in rows {
+        let file_path = row.get_string("file_path").map_err(|e| {
+            tracing::error!("Failed to get file URL: {e}");
+            AppError::InternalServerError("Failed to get file URL")
+        })?;
+        let file_url = state.storage.get_url(&file_path);
+        let thumbnail_path = row.optional_string("thumbnail_path").map_err(|e| {
+            tracing::error!("Failed to get thumbnail URL: {e}");
+            AppError::InternalServerError("Failed to get thumbnail URL")
+        })?;
+        let thumbnail_url = match thumbnail_path {
+            Some(path) => Some(state.storage.get_url(&path)),
+            None => None,
+        };
+
         media.push(TaskMediaResponse {
             id: row.get("id"),
             task_id: row.get("task_id"),
             file_name: row.get("file_name"),
-            file_url: row.get("file_path"),
+            file_url,
+            status: row.get("status"),
             file_type: row.get("file_type"),
             mime_type: row.get("mime_type"),
             file_size: row.get("file_size"),
             created_at: row.get("created_at"),
             updated_at: row.get("updated_at"),
             blurhash: row.get("blurhash"),
-            thumbnail_url: row.get("thumbnail_path"),
+            thumbnail_url,
         });
     }
 
@@ -1032,6 +1049,7 @@ async fn delete_task_media(
 pub struct GenerateSignedUploadRequest {
     pub file_name: String,
     pub file_type: String,
+    pub file_size: i64,
 }
 
 #[utoipa::path(
@@ -1042,7 +1060,7 @@ pub struct GenerateSignedUploadRequest {
     description = "Generate a signed URL for uploading media to a task.",
     request_body = GenerateSignedUploadRequest,
     responses(
-        (status = 200, body = SignedUploadUrl, description = "Signed upload URL generated"),
+        (status = 200, body = SignedUploadUrlResponse, description = "Signed upload URL generated"),
         (status = 404, description = "Task not found")
     )
 )]
@@ -1051,7 +1069,7 @@ async fn generate_signed_upload_url(
     State(state): State<SharedState>,
     Path(task_id): Path<Uuid>,
     Json(payload): Json<GenerateSignedUploadRequest>,
-) -> Result<Json<SignedUploadUrl>, AppError> {
+) -> Result<Json<SignedUploadUrlResponse>, AppError> {
     let db = state.db.get().await.unwrap();
 
     // Verify task exists and user has access
@@ -1063,19 +1081,64 @@ async fn generate_signed_upload_url(
         .await
         .map_err(|_| AppError::NotFound("Task not found"))?;
 
+    // Generate unique filename to avoid conflicts
+    let unique_id = Uuid::new_v4();
+    let normalised_file_name = payload
+        .file_name
+        .replace(|c: char| !c.is_alphanumeric() && c != '.', "_");
+    let unique_filename = format!("{unique_id}_{normalised_file_name}");
+    let file_key = std::path::Path::new("workspaces")
+        .join(user.wid.to_string())
+        .join("tasks")
+        .join(task_id.to_string())
+        .join(unique_filename);
+
+    // Determine file type and mime type
+    let mime_type = &payload.file_type;
+    let file_type = if mime_type.starts_with("image/") {
+        "image"
+    } else {
+        "file"
+    };
+
+    // Save media record to database
+    let row = db
+        .query_one(
+            "INSERT INTO task_media (task_id, wid, file_name, file_path, file_type, mime_type, file_size)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *",
+            &[
+                &task_id,
+                &user.wid,
+                &payload.file_name,
+                &file_key.to_string_lossy().to_string(),
+                &file_type,
+                &mime_type,
+                &payload.file_size,
+            ],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to save media record: {}", e);
+            AppError::InternalServerError("Failed to save media record")
+        })?;
+
     // Generate signed upload URL using storage driver
     let signed_url = state
         .storage
-        .generate_signed_upload_url(
-            &payload.file_name,
-            &payload.file_type,
-            task_id,
-            &state.settings,
-        )
+        .generate_signed_upload_url(&file_key, &payload.file_type, &state.settings)
         .map_err(|e| {
             tracing::error!("Failed to generate signed upload URL: {:?}", e);
             AppError::InternalServerError("Failed to generate signed upload URL")
         })?;
 
-    Ok(Json(signed_url))
+    let mut headers = HashMap::new();
+    headers.insert("Content-Type".to_string(), payload.file_type.to_string());
+
+    Ok(Json(SignedUploadUrlResponse {
+        media_id: row.get("id"),
+        upload_url: signed_url,
+        method: "PUT".to_string(),
+        headers,
+    }))
 }

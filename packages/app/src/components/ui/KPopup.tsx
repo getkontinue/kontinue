@@ -71,6 +71,7 @@ export function KPopup({ onOpen, onClose, trigger, disabled = false, children, o
           },
         ]}
         onPress={() => {
+          console.log("KPopup trigger pressed")
           if (!disabled) {
             setUncontrolledVisible(true)
             onOpen?.()

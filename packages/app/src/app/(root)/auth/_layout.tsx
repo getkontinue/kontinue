@@ -4,6 +4,10 @@ import { Stack } from "expo-router"
 
 import { KModal } from "@/components/ui"
 
+export const unstable_settings = {
+  initialRouteName: "index",
+}
+
 export default function AuthLayout() {
   return (
     <SafeAreaView style={{ flex: 1 }}>

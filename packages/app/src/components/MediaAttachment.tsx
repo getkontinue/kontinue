@@ -1,8 +1,10 @@
-import React from "react"
-import { Alert, Image, Pressable, StyleSheet, View } from "react-native"
+import React, { useState } from "react"
+import { Image, Pressable, StyleSheet, TouchableHighlight, View } from "react-native"
+
+import { CircleX } from "lucide-react-native"
 
 import type { components } from "@/api/openapi"
-import { KIcon, KText } from "@/components/ui"
+import { KButton, KIcon, KListSection, KPopup, KText } from "@/components/ui"
 import { constants } from "@/theme"
 import { useTheme } from "@/theme/useTheme"
 
@@ -16,16 +18,15 @@ interface MediaAttachmentProps {
 
 export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentProps) {
   const theme = useTheme()
+  const [deletePopupOpen, setDeletePopupOpen] = useState(false)
 
   const handleDelete = () => {
-    Alert.alert("Delete Media", `Are you sure you want to delete "${media.file_name}"?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => onDelete?.(media.id),
-      },
-    ])
+    setDeletePopupOpen(true)
+  }
+
+  const confirmDelete = () => {
+    setDeletePopupOpen(false)
+    onDelete?.(media.id)
   }
 
   const formatFileSize = (bytes: number) => {
@@ -43,12 +44,35 @@ export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentPro
           style={[styles.imageWrapper, { borderColor: theme.grayScaleAlpha[5] }]}
           onPress={() => onPress?.(media)}
         >
-          <Image source={{ uri: media.file_path }} style={styles.image} resizeMode="cover" />
+          <Image source={{ uri: media.thumbnail_url || media.file_url }} style={styles.image} resizeMode="cover" />
         </Pressable>
         {onDelete && (
-          <Pressable style={[styles.deleteButton, { backgroundColor: theme.grayScale[0] }]} onPress={handleDelete}>
-            <KIcon name="X" size="slot" style={{ tintColor: theme.grayScale[8] }} />
-          </Pressable>
+          <>
+            <TouchableHighlight
+              onPress={handleDelete}
+              style={styles.deleteButton}
+              underlayColor={theme.grayScaleAlpha[5]}
+            >
+              <KIcon size="slot">
+                <CircleX />
+              </KIcon>
+            </TouchableHighlight>
+            <KPopup open={deletePopupOpen} onClose={() => setDeletePopupOpen(false)} trigger={<View />}>
+              <KListSection title="Delete Media">
+                <View style={styles.messageContainer}>
+                  <KText>Are you sure you want to delete "{media.file_name}"?</KText>
+                </View>
+                <View style={styles.buttonContainer}>
+                  <KButton variant="outline" onPress={() => setDeletePopupOpen(false)}>
+                    <KText>Cancel</KText>
+                  </KButton>
+                  <KButton variant="outline" onPress={confirmDelete}>
+                    <KText>Delete</KText>
+                  </KButton>
+                </View>
+              </KListSection>
+            </KPopup>
+          </>
         )}
       </View>
     )
@@ -75,9 +99,26 @@ export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentPro
         </KText>
       </View>
       {onDelete && (
-        <Pressable style={styles.fileDeleteButton} onPress={handleDelete}>
-          <KIcon name="X" size="slot" style={{ tintColor: theme.grayScale[7] }} />
-        </Pressable>
+        <>
+          <Pressable style={styles.fileDeleteButton} onPress={handleDelete}>
+            <KIcon name="X" size="slot" style={{ tintColor: theme.grayScale[7] }} />
+          </Pressable>
+          <KPopup open={deletePopupOpen} onClose={() => setDeletePopupOpen(false)} trigger={<View />}>
+            <KListSection title="Delete Media">
+              <View style={styles.messageContainer}>
+                <KText>Are you sure you want to delete "{media.file_name}"?</KText>
+              </View>
+              <View style={styles.buttonContainer}>
+                <KButton variant="outline" onPress={() => setDeletePopupOpen(false)}>
+                  <KText>Cancel</KText>
+                </KButton>
+                <KButton variant="destructive" onPress={confirmDelete}>
+                  <KText>Delete</KText>
+                </KButton>
+              </View>
+            </KListSection>
+          </KPopup>
+        </>
       )}
     </Pressable>
   )
@@ -145,5 +186,13 @@ const styles = StyleSheet.create({
   },
   fileDeleteButton: {
     padding: constants.spacing[1],
+  },
+  messageContainer: {
+    paddingVertical: 16,
+  },
+  buttonContainer: {
+    flexDirection: "row",
+    gap: constants.spacing[3],
+    justifyContent: "flex-end",
   },
 })

@@ -1,4 +1,7 @@
+import { Children, cloneElement, type ReactElement } from "react"
+
 import { Image, type ImageStyle } from "expo-image"
+import type { LucideIcon } from "lucide-react-native"
 
 import { constants } from "@/theme/constants"
 
@@ -46,15 +49,32 @@ export const iconSizes = {
   "slot-slot": constants.spacing[4],
 }
 
-export interface IconProps {
+export type IconProps = {
   size?: keyof typeof iconSizes
-  name: IconName
   style?: ImageStyle
   color?: string
-}
+} & (
+  | {
+      children?: never
+      name: IconName
+    }
+  | {
+      name?: never
+      children: ReactElement<LucideIcon>
+    }
+)
 
-export function KIcon({ size = "regular", name, style, color }: IconProps) {
+export function KIcon({ size = "regular", name, style, color, children }: IconProps) {
   const pxSize = iconSizes[size] || iconSizes.regular
+
+  if (children) {
+    const child = Children.only(children)
+
+    return cloneElement(child, {
+      size: pxSize,
+      color: color,
+    })
+  }
 
   return <Image source={iconMap[name]} style={[{ width: pxSize, height: pxSize }, style]} tintColor={color} />
 }

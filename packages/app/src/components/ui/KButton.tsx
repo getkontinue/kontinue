@@ -180,6 +180,7 @@ export function KButton({
 
   const dynamic: StyleProps = useMemo(
     () => ({
+      minHeight: size === "slot" ? constants.spacing[6] : constants.spacing[7],
       height: size === "slot" ? constants.spacing[6] : constants.spacing[7],
       justifyContent: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
       opacity: loading ? 0.5 : 1,

@@ -1,12 +1,17 @@
 use deadpool_postgres::Pool;
-use image::ImageReader;
+use image::{ImageFormat, ImageReader};
 use std::path::Path;
 use std::sync::Arc;
+use std::{io::Cursor, path::PathBuf};
 use tracing::{error, info};
 use uuid::Uuid;
 
+use crate::utils::storage::StorageDriver;
+
 pub async fn generate_thumbnail(
+    wid: Uuid,
     db_pool: Arc<Pool>,
+    storage: Arc<StorageDriver>,
     media_id: Uuid,
     file_path: &str,
     mime_type: &str,
@@ -16,59 +21,82 @@ pub async fn generate_thumbnail(
         return Ok(());
     }
 
+    println!("Generating thumbnail for media {}", file_path);
+
     info!("Generating thumbnail for media {}", media_id);
 
-    // Read the image file
-    let img = ImageReader::open(file_path)
-        .map_err(|e| format!("Failed to open image: {e}"))?
+    // Load the image data from storage
+    let image_data = storage.load(file_path).await.map_err(|e| {
+        error!("Failed to load image from storage: {:?}", e);
+        format!("Failed to load image from storage: {:?}", e)
+    })?;
+
+    // Read and decode the image from memory
+    let img = ImageReader::new(Cursor::new(&image_data))
+        .with_guessed_format()
+        .map_err(|e| format!("Failed to read image format: {}", e))?
         .decode()
-        .map_err(|e| format!("Failed to decode image: {e}"))?;
+        .map_err(|e| format!("Failed to decode image: {}", e))?;
 
     // Generate 250x250 thumbnail
     let thumbnail = img.thumbnail(250, 250);
 
-    // Create thumbnail path
-    let original_path = Path::new(file_path);
-    let thumbnail_filename = format!(
-        "thumb_{}",
-        original_path
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or("unknown")
-    );
-    let thumbnail_path = original_path
-        .parent()
-        .unwrap_or(Path::new(""))
-        .join(thumbnail_filename);
+    // Create thumbnail filename
+    let original_filename = Path::new(file_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("unknown");
+    let thumbnail_filename = format!("thumb_{}", original_filename);
 
-    // Save thumbnail
+    // Encode thumbnail to bytes
+    let mut thumbnail_data = Vec::new();
+    let format = determine_image_format(mime_type);
     thumbnail
-        .save(&thumbnail_path)
-        .map_err(|e| format!("Failed to save thumbnail: {e}"))?;
+        .write_to(&mut Cursor::new(&mut thumbnail_data), format)
+        .map_err(|e| format!("Failed to encode thumbnail: {}", e))?;
+
+    let file_dir = Path::new(file_path).parent().unwrap();
+    let thumbnail_path = file_dir.join(&thumbnail_filename);
+
+    storage
+        .store(&thumbnail_path, &thumbnail_data)
+        .await
+        .map_err(|e| {
+            error!("Failed to store thumbnail: {:?}", e);
+            format!("Failed to store thumbnail: {:?}", e)
+        })?;
 
     // Update database with thumbnail path
-    let thumbnail_path_str = thumbnail_path.to_string_lossy().to_string();
-    update_media_thumbnail(db_pool, media_id, &thumbnail_path_str).await?;
+    update_media_thumbnail(db_pool, media_id, &thumbnail_path).await?;
 
     info!(
         "Thumbnail generated for media {}: {}",
-        media_id, thumbnail_path_str
+        media_id,
+        thumbnail_path.to_str().unwrap_or("unknown")
     );
     Ok(())
 }
 
 pub async fn generate_blurhash(
     db_pool: Arc<Pool>,
+    storage: Arc<StorageDriver>,
     media_id: Uuid,
     file_path: &str,
 ) -> Result<String, String> {
     info!("Generating blurhash for media {}", media_id);
 
-    // Read and decode the image
-    let img = ImageReader::open(file_path)
-        .map_err(|e| format!("Failed to open image: {e}"))?
+    // Load the image data from storage
+    let image_data = storage.load(file_path).await.map_err(|e| {
+        error!("Failed to load image from storage: {:?}", e);
+        format!("Failed to load image from storage: {:?}", e)
+    })?;
+
+    // Read and decode the image from memory
+    let img = ImageReader::new(Cursor::new(&image_data))
+        .with_guessed_format()
+        .map_err(|e| format!("Failed to read image format: {}", e))?
         .decode()
-        .map_err(|e| format!("Failed to decode image: {e}"))?;
+        .map_err(|e| format!("Failed to decode image: {}", e))?;
 
     // Resize to a smaller size for blurhash calculation (for performance)
     let small_img = img.resize(32, 32, image::imageops::FilterType::Lanczos3);
@@ -83,7 +111,7 @@ pub async fn generate_blurhash(
         height,
         rgb_img.as_raw(),
     )
-    .map_err(|e| format!("Failed to generate blurhash: {e}"))?;
+    .map_err(|e| format!("Failed to generate blurhash: {}", e))?;
 
     // Update database with blurhash
     update_media_blurhash(db_pool, media_id, &blurhash).await?;
@@ -92,24 +120,36 @@ pub async fn generate_blurhash(
     Ok(blurhash)
 }
 
+fn determine_image_format(mime_type: &str) -> ImageFormat {
+    match mime_type {
+        "image/png" => ImageFormat::Png,
+        "image/jpeg" | "image/jpg" => ImageFormat::Jpeg,
+        "image/webp" => ImageFormat::WebP,
+        "image/gif" => ImageFormat::Gif,
+        "image/bmp" => ImageFormat::Bmp,
+        "image/tiff" => ImageFormat::Tiff,
+        _ => ImageFormat::Jpeg, // Default to JPEG
+    }
+}
+
 async fn update_media_thumbnail(
     db_pool: Arc<Pool>,
     media_id: Uuid,
-    thumbnail_path: &str,
+    thumbnail_path: &PathBuf,
 ) -> Result<(), String> {
     let db = db_pool.get().await.map_err(|e| {
         error!("Database connection failed: {}", e);
-        format!("Database connection failed: {e}")
+        format!("Database connection failed: {}", e)
     })?;
 
     db.execute(
         "UPDATE task_media SET thumbnail_path = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
-        &[&thumbnail_path, &media_id],
+        &[&thumbnail_path.to_str(), &media_id],
     )
     .await
     .map_err(|e| {
         error!("Failed to update thumbnail path: {}", e);
-        format!("Failed to update thumbnail path: {e}")
+        format!("Failed to update thumbnail path: {}", e)
     })?;
 
     Ok(())
@@ -122,7 +162,7 @@ async fn update_media_blurhash(
 ) -> Result<(), String> {
     let db = db_pool.get().await.map_err(|e| {
         error!("Database connection failed: {}", e);
-        format!("Database connection failed: {e}")
+        format!("Database connection failed: {}", e)
     })?;
 
     db.execute(
@@ -132,7 +172,7 @@ async fn update_media_blurhash(
     .await
     .map_err(|e| {
         error!("Failed to update blurhash: {}", e);
-        format!("Failed to update blurhash: {e}")
+        format!("Failed to update blurhash: {}", e)
     })?;
 
     Ok(())

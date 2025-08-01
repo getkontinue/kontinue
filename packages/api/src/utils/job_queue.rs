@@ -8,9 +8,11 @@ use tracing::{error, info, warn};
 use uuid::Uuid;
 
 use crate::schemas::{JobStatus, JobTypeEnum, MediaJobData};
+use crate::utils::storage::StorageDriver;
 
 pub struct JobQueue {
     db_pool: Arc<Pool>,
+    storage: Arc<StorageDriver>,
     workers: Vec<JoinHandle<()>>,
     shutdown_signal: tokio::sync::broadcast::Sender<()>,
 }
@@ -18,12 +20,13 @@ pub struct JobQueue {
 pub struct JobWorker {
     id: usize,
     db_pool: Arc<Pool>,
+    storage: Arc<StorageDriver>,
     semaphore: Arc<Semaphore>,
     shutdown_receiver: tokio::sync::broadcast::Receiver<()>,
 }
 
 impl JobQueue {
-    pub fn new(max_workers: usize, db_pool: Arc<Pool>) -> Self {
+    pub fn new(max_workers: usize, db_pool: Arc<Pool>, storage: Arc<StorageDriver>) -> Self {
         let (shutdown_signal, _) = tokio::sync::broadcast::channel(1);
         let semaphore = Arc::new(Semaphore::new(max_workers));
 
@@ -33,6 +36,7 @@ impl JobQueue {
             let worker = JobWorker {
                 id: i,
                 db_pool: db_pool.clone(),
+                storage: storage.clone(),
                 semaphore: semaphore.clone(),
                 shutdown_receiver: shutdown_signal.subscribe(),
             };
@@ -45,6 +49,7 @@ impl JobQueue {
 
         Self {
             db_pool,
+            storage,
             workers,
             shutdown_signal,
         }
@@ -106,15 +111,27 @@ impl JobWorker {
         info!("Job worker {} started", self.id);
 
         loop {
-            tokio::select! {
-                _ = self.shutdown_receiver.recv() => {
+            // Check for shutdown signal first
+            match self.shutdown_receiver.try_recv() {
+                Ok(_) => {
                     info!("Job worker {} received shutdown signal", self.id);
                     break;
                 }
-                _ = self.work_loop() => {
-                    // work_loop returned, continue unless shutdown
+                Err(tokio::sync::broadcast::error::TryRecvError::Empty) => {
+                    // No shutdown signal, continue with work
+                }
+                Err(tokio::sync::broadcast::error::TryRecvError::Closed) => {
+                    info!("Job worker {} shutdown channel closed", self.id);
+                    break;
+                }
+                Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_)) => {
+                    info!("Job worker {} received shutdown signal (lagged)", self.id);
+                    break;
                 }
             }
+
+            // Do work
+            self.work_loop().await;
         }
 
         info!("Job worker {} shut down", self.id);
@@ -126,7 +143,7 @@ impl JobWorker {
 
         // Look for pending jobs
         match self.get_next_job().await {
-            Ok(Some((job_id, job_type, entity_id, job_data))) => {
+            Ok(Some((job_id, wid, job_type, entity_id, job_data))) => {
                 info!("Worker {} processing job {}: {}", self.id, job_id, job_type);
 
                 // Mark job as running
@@ -139,7 +156,7 @@ impl JobWorker {
                 }
 
                 // Process the job
-                let result = self.process_job(&job_type, entity_id, &job_data).await;
+                let result = self.process_job(wid, &job_type, entity_id, &job_data).await;
 
                 // Update job status based on result
                 match result {
@@ -185,7 +202,7 @@ impl JobWorker {
 
     async fn get_next_job(
         &self,
-    ) -> Result<Option<(Uuid, String, Uuid, serde_json::Value)>, String> {
+    ) -> Result<Option<(Uuid, Uuid, String, Uuid, serde_json::Value)>, String> {
         let db = self
             .db_pool
             .get()
@@ -203,11 +220,11 @@ impl JobWorker {
                  LIMIT 1
                  FOR UPDATE SKIP LOCKED
              )
-             RETURNING id, job_type, entity_id, job_data",
+             RETURNING id, wid, job_type, entity_id, job_data",
                 &[],
             )
             .await
-            .map_err(|e| format!("Failed to get next job: {}", e))?;
+            .map_err(|e| format!("Failed to get next job: {e}"))?;
 
         if rows.is_empty() {
             return Ok(None);
@@ -216,6 +233,7 @@ impl JobWorker {
         let row = &rows[0];
         Ok(Some((
             row.get("id"),
+            row.get("wid"),
             row.get("job_type"),
             row.get("entity_id"),
             row.get("job_data"),
@@ -233,7 +251,7 @@ impl JobWorker {
             .db_pool
             .get()
             .await
-            .map_err(|e| format!("Database connection failed: {}", e))?;
+            .map_err(|e| format!("Database connection failed: {e}"))?;
 
         let finished_at = match status {
             JobStatus::Completed | JobStatus::Failed => Some("NOW()"),
@@ -248,13 +266,14 @@ impl JobWorker {
 
         db.execute(query, &[&status.as_str(), &result, &error_message, &job_id])
             .await
-            .map_err(|e| format!("Failed to update job status: {}", e))?;
+            .map_err(|e| format!("Failed to update job status: {e}"))?;
 
         Ok(())
     }
 
     async fn process_job(
         &self,
+        wid: Uuid,
         job_type: &str,
         entity_id: Uuid,
         job_data: &serde_json::Value,
@@ -262,10 +281,12 @@ impl JobWorker {
         match job_type {
             "generate_thumbnail" => {
                 let data: MediaJobData = serde_json::from_value(job_data.clone())
-                    .map_err(|e| format!("Invalid job data: {}", e))?;
+                    .map_err(|e| format!("Invalid job data: {e}"))?;
 
                 super::image_processor::generate_thumbnail(
+                    wid,
                     self.db_pool.clone(),
+                    self.storage.clone(),
                     entity_id,
                     &data.file_path,
                     data.mime_type.as_deref().unwrap_or(""),
@@ -274,7 +295,7 @@ impl JobWorker {
 
                 Ok(serde_json::json!({"thumbnail_generated": true}))
             }
-            _ => Err(format!("Unknown job type: {}", job_type)),
+            _ => Err(format!("Unknown job type: {job_type}")),
         }
     }
 }

@@ -43,7 +43,6 @@ export function KModal({ children, style, loading }: KModalProps) {
             backgroundColor: "white",
             borderRadius: constants.radii[5],
             minWidth: width * 0.5,
-            minHeight: height * 0.5,
           }}
         >
           <View style={[styles.container, style]}>

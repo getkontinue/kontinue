@@ -1,32 +1,158 @@
 use axum::{
-    Json,
+    Extension, Json,
     extract::{DefaultBodyLimit, Path, State},
+    http::{StatusCode, header},
+    middleware::from_fn_with_state,
+    response::{IntoResponse, Response},
 };
 use jsonwebtoken::{DecodingKey, Validation, decode};
+use uuid::Uuid;
 
 use crate::{
     SharedState,
+    middlewares::auth::SessionUser,
     row_ext::RowExt,
     schemas::TaskMediaResponse,
     utils::{errors::AppError, storage::UploadToken},
 };
 use crate::{
+    middlewares,
     schemas::{JobTypeEnum, MediaJobData},
-    utils::image_processor::generate_blurhash,
 };
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
-use uuid::Uuid;
 
-pub fn get_upload_routes(_state: &SharedState) -> OpenApiRouter<SharedState> {
+pub fn get_upload_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
-        .routes(routes!(upload_via_signed_url))
-        .layer(DefaultBodyLimit::max(50 * 1024 * 1024)) // Limit to 50MB
+        .merge(
+            OpenApiRouter::new()
+                .routes(routes!(upload_via_signed_url))
+                .layer(DefaultBodyLimit::max(50 * 1024 * 1024)), // Limit to 50MB
+        )
+        .merge(
+            OpenApiRouter::new()
+                .routes(routes!(finish_upload))
+                .routes(routes!(download_file))
+                .route_layer(from_fn_with_state(state.clone(), middlewares::auth)),
+        )
+}
+
+#[utoipa::path(
+    get,
+    path = "/download/{*file_key}",
+    tag = "Upload",
+    params(("file_key" = String, Path, description = "File key to download")),
+    description = "Download a media file by its key.",
+    responses(
+        (status = 200, description = "File downloaded successfully"),
+        (status = 403, description = "Access denied"),
+        (status = 404, description = "File not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
+async fn download_file(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Path(file_key): Path<String>,
+) -> Result<Response, AppError> {
+    println!("Downloading file: {}", file_key);
+
+    let file_data = state.storage.load(&file_key).await.map_err(|e| {
+        tracing::error!("Failed to load file from storage: {:?}", e);
+        AppError::InternalServerError("Failed to load file")
+    })?;
+
+    // Create response with proper headers
+    let mut response = Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_LENGTH, file_data.len());
+
+    // Add security headers
+    response = response
+        .header("X-Content-Type-Options", "nosniff")
+        .header("X-Frame-Options", "DENY");
+
+    let response = response
+        .body(axum::body::Body::from(file_data))
+        .map_err(|e| {
+            tracing::error!("Failed to create response: {}", e);
+            AppError::InternalServerError("Failed to create response")
+        })?;
+
+    Ok(response)
+}
+
+#[utoipa::path(
+    post,
+    path = "/finish/{id}",
+    tag = "Upload",
+    params(("id" = Uuid, Path, description = "Media ID")),
+    description = "Indicate that the upload is complete for a media file.",
+    responses(
+        (status = 201, body = TaskMediaResponse, description = "File uploaded successfully"),
+        (status = 400, description = "Invalid token or file data"),
+        (status = 401, description = "Invalid or expired token")
+    )
+)]
+async fn finish_upload(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<()>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    let row = db.query_one(
+        "UPDATE task_media SET status = 'processing' WHERE id = $1 AND wid = $2 RETURNING file_path, file_type, mime_type",
+        &[&id, &user.wid],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to update media status: {:?}", e);
+        AppError::InternalServerError("Failed to update media status")
+    })?;
+
+    let file_type = row
+        .get_string("file_type")
+        .map_err(|_| AppError::InternalServerError("Failed to get file type from database"))?;
+    let file_path = row
+        .get_string("file_path")
+        .map_err(|_| AppError::InternalServerError("Failed to get file path from database"))?;
+    let mime_type = row
+        .get_string("mime_type")
+        .map_err(|_| AppError::InternalServerError("Failed to get mime type from database"))?;
+
+    // Create background jobs for image processing if it's an image
+    if file_type == "image" {
+        let job_data = MediaJobData {
+            file_path: file_path.clone(),
+            mime_type: Some(mime_type.clone()),
+        };
+        let job_data_json = serde_json::to_value(&job_data).map_err(|e| {
+            tracing::error!("Failed to serialize job data: {}", e);
+            AppError::InternalServerError("Failed to serialize job data")
+        })?;
+
+        // Create thumbnail generation job
+        if let Err(e) = state
+            .job_queue
+            .create_job(
+                user.wid,
+                JobTypeEnum::GenerateThumbnail,
+                id,
+                job_data_json.clone(),
+            )
+            .await
+        {
+            tracing::warn!("Failed to create thumbnail job: {}", e);
+        }
+    }
+
+    Ok(Json(()))
 }
 
 #[utoipa::path(
     put,
-    path = "/{token}",
+    path = "/store/{token}",
     tag = "Upload",
     params(("token" = String, Path, description = "JWT upload token")),
     description = "Upload file using a signed JWT token (local storage only).",
@@ -41,9 +167,7 @@ async fn upload_via_signed_url(
     State(state): State<SharedState>,
     Path(token): Path<String>,
     body: axum::body::Bytes,
-) -> Result<Json<TaskMediaResponse>, AppError> {
-    let db = state.db.get().await.unwrap();
-
+) -> Result<Json<()>, AppError> {
     // Decode and validate JWT token
     let secret = state
         .settings
@@ -67,109 +191,18 @@ async fn upload_via_signed_url(
         return Err(AppError::BadRequest("No file data provided"));
     }
 
-    println!("Received upload for task ID: {}", claims.task_id);
-
-    let task_row = db
-        .query_one("SELECT wid FROM tasks WHERE id = $1", &[&claims.task_id])
-        .await
-        .map_err(|_| AppError::NotFound("Task not found"))?;
-
-    let wid: Uuid = task_row.get("wid");
-
-    // Determine file type and mime type
-    let mime_type = &claims.file_type;
-    let file_type = if mime_type.starts_with("image/") {
-        "image"
-    } else {
-        "file"
-    };
-
-    // Extract original filename from the token's file_name field (which contains the full path)
-    let original_filename = std::path::Path::new(&claims.file_name)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("unknown");
-
-    let file_size = file_data.len() as i64;
-
     // Store file using storage driver
-    let file_path = state
+    let _file_path = state
         .storage
-        .store(&file_data, original_filename, claims.task_id)
+        .store(
+            &std::path::Path::new(&claims.file_key).to_path_buf(),
+            &file_data,
+        )
         .await
         .map_err(|e| {
             tracing::error!("Failed to store file: {:?}", e);
             AppError::InternalServerError("Failed to store file")
         })?;
 
-    // Save media record to database
-    let row = db
-        .query_one(
-            "INSERT INTO task_media (task_id, wid, file_name, file_path, file_type, mime_type, file_size)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
-             RETURNING *",
-            &[
-                &claims.task_id,
-                &wid,
-                &original_filename,
-                &file_path,
-                &file_type,
-                &mime_type,
-                &file_size,
-            ],
-        )
-        .await
-        .map_err(|e| {
-            tracing::error!("Failed to save media record: {}", e);
-            AppError::InternalServerError("Failed to save media record")
-        })?;
-
-    let media_id = row.get_uuid("id").map_err(|_| {
-        tracing::error!("Failed to get media ID from database row");
-        AppError::InternalServerError("Failed to get media ID")
-    })?;
-
-    // Create background jobs for image processing if it's an image
-    if file_type == "image" {
-        let job_data = MediaJobData {
-            file_path: file_path.clone(),
-            mime_type: Some(mime_type.clone()),
-        };
-        let job_data_json = serde_json::to_value(&job_data).map_err(|e| {
-            tracing::error!("Failed to serialize job data: {}", e);
-            AppError::InternalServerError("Failed to serialize job data")
-        })?;
-
-        // Create thumbnail generation job
-        if let Err(e) = state
-            .job_queue
-            .create_job(
-                wid,
-                JobTypeEnum::GenerateThumbnail,
-                media_id,
-                job_data_json.clone(),
-            )
-            .await
-        {
-            tracing::warn!("Failed to create thumbnail job: {}", e);
-        }
-
-        generate_blurhash(state.db, media_id, &file_path).await.ok();
-    }
-
-    let media = TaskMediaResponse {
-        id: row.get("id"),
-        task_id: row.get("task_id"),
-        file_name: row.get("file_name"),
-        file_url: row.get("file_path"),
-        file_type: row.get("file_type"),
-        mime_type: row.get("mime_type"),
-        file_size: row.get("file_size"),
-        blurhash: row.get("blurhash"),
-        thumbnail_url: row.get("thumbnail_path"),
-        created_at: row.get("created_at"),
-        updated_at: row.get("updated_at"),
-    };
-
-    Ok(Json(media))
+    Ok(Json(()))
 }

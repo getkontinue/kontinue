@@ -1,4 +1,4 @@
-import { Platform, TouchableHighlight, TouchableOpacity, View } from "react-native"
+import { Platform, TouchableOpacity, View } from "react-native"
 
 import { router, Stack, useGlobalSearchParams } from "expo-router"
 

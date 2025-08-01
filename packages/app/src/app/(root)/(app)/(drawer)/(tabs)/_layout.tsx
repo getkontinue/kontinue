@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Dimensions, Platform, View } from "react-native"
 
 import { DrawerActions } from "@react-navigation/native"
-import { router, Tabs, useNavigation } from "expo-router"
+import { Redirect, router, Tabs, useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { $api, queryClient } from "@/api"
@@ -69,6 +69,10 @@ export default function TabLayout() {
     },
     onSuccess: () => {},
   })
+
+  if (!me?.current_workspace) {
+    return <Redirect href="/first-workspace" />
+  }
 
   return (
     <Tabs
