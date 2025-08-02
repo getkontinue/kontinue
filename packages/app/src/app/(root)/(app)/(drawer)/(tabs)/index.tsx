@@ -47,8 +47,21 @@ export default function HomeScreen() {
     },
   })
 
-  const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(({ item }) => {
-    return <NoteItem key={item.id} note={item} />
+  const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(({ item, index }) => {
+    return (
+      <>
+        {index > 0 ? (
+          <View
+            style={{
+              height: StyleSheet.hairlineWidth,
+              backgroundColor: "#E5E5E7",
+              marginHorizontal: constants.spacing[2],
+            }}
+          />
+        ) : null}
+        <NoteItem key={item.id} note={item} />
+      </>
+    )
   }, [])
 
   return (

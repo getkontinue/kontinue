@@ -1,11 +1,22 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use tokio_postgres::types::{FromSql, ToSql};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
-#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
+#[postgres(name = "note_type", rename_all = "lowercase")]
+pub enum NoteType {
+    #[serde(rename = "note")]
+    Note,
+    #[serde(rename = "task")]
+    Task,
+}
+
+#[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
+#[postgres(name = "note_priority", rename_all = "lowercase")]
 pub enum NotePriority {
     #[serde(rename = "lowest")]
     Lowest,
@@ -23,20 +34,6 @@ pub enum NotePriority {
     Highest,
 }
 
-impl NotePriority {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            NotePriority::Lowest => "lowest",
-            NotePriority::Lower => "lower",
-            NotePriority::Low => "low",
-            NotePriority::Default => "default",
-            NotePriority::High => "high",
-            NotePriority::Higher => "higher",
-            NotePriority::Highest => "highest",
-        }
-    }
-}
-
 #[derive(ToSchema, Serialize)]
 pub struct RepeatInterval {
     pub minutes: i32,
@@ -52,6 +49,7 @@ pub struct Note {
     pub wid: Uuid,
     pub id: Uuid,
     pub title: String,
+    pub note_type: NoteType,
     pub description: String,
     pub description_json: serde_json::Value,
     pub completed: bool,
@@ -74,14 +72,12 @@ impl Schema for Note {
                     "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
                 ),
                 ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
+                ("note_type", "note_type NOT NULL DEFAULT 'note'"),
                 ("title", "TEXT NOT NULL"),
                 ("description", "TEXT NOT NULL DEFAULT ''"),
                 ("description_json", "JSONB NOT NULL DEFAULT '{}'::jsonb"),
                 ("completed", "BOOLEAN NOT NULL DEFAULT FALSE"),
-                (
-                    "priority",
-                    "TEXT NOT NULL CHECK (priority IN ('lowest', 'lower', 'low', 'default', 'high', 'higher', 'highest')) DEFAULT 'default'",
-                ),
+                ("priority", "note_priority NOT NULL DEFAULT 'default'"),
                 ("note_order", "INTEGER NOT NULL DEFAULT 0"),
                 ("repeat_interval", "JSONB"),
                 ("start_date", "TIMESTAMPTZ"),

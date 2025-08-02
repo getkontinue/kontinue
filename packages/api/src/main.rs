@@ -9,6 +9,7 @@ use config::Config;
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 
 use tokio_postgres::NoTls;
+use tokio_postgres::types::{FromSql, ToSql};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
@@ -89,7 +90,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pool = Pool::builder(mgr).max_size(16).build().unwrap();
 
     // While developing, drop all tables to ensure a clean state
-    let drop_tables = settings.get_bool("debug.__CLEAR_DATABASE").unwrap_or(false);
+    let drop_tables = settings.get_bool("debug.__CLEAR_DATABASE").unwrap_or(true);
     if drop_tables {
         let db = pool.get().await?;
         db.execute("DROP TABLE IF EXISTS note_labels", &[]).await?;
@@ -175,6 +176,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get_string("server.corsOrigin")
         .unwrap_or_else(|_| "http://localhost:8081".to_string());
 
+    // Clone state for shutdown handler before moving it to router
+    let shutdown_state = state.clone();
+
     let (router, mut api): (axum::Router, OpenApi) = OpenApiRouter::new()
         .nest("/users", users::get_routes(&state))
         .nest("/workspaces", workspaces::get_routes(&state))
@@ -235,10 +239,52 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await
         .expect("failed to bind address");
     tracing::debug!("listening on {}", listener.local_addr().unwrap());
+
     axum::serve(
         listener,
         router.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(async {
+        let ctrl_c = async {
+            use tokio::signal;
+            signal::ctrl_c()
+                .await
+                .expect("failed to install Ctrl+C handler");
+        };
+
+        #[cfg(unix)]
+        let terminate = async {
+            use tokio::signal;
+
+            signal::unix::signal(signal::unix::SignalKind::terminate())
+                .expect("failed to install signal handler")
+                .recv()
+                .await;
+        };
+
+        #[cfg(not(unix))]
+        let terminate = std::future::pending::<()>();
+
+        tokio::select! {
+            _ = terminate => {
+                tracing::info!("Shutting down server...");
+                tracing::info!("Shutting down job queue...");
+                let job_queue =
+                    Arc::try_unwrap(shutdown_state.job_queue).unwrap_or_else(|arc| (*arc).clone());
+                job_queue.shutdown().await;
+                tracing::info!("Job queue shut down complete");
+            },
+            _ = ctrl_c => {
+
+                tracing::info!("Shutting down server...");
+                tracing::info!("Shutting down job queue...");
+                let job_queue =
+                    Arc::try_unwrap(shutdown_state.job_queue).unwrap_or_else(|arc| (*arc).clone());
+                job_queue.shutdown().await;
+                tracing::info!("Job queue shut down complete");
+            },
+        }
+    })
     .await
     .expect("server failed");
 

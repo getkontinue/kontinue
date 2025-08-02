@@ -1,10 +1,12 @@
 use chrono::{DateTime, Utc};
+use postgres_types::{FromSql, ToSql};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
-#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
+#[postgres(name = "job_status", rename_all = "lowercase")]
 pub enum JobStatus {
     #[serde(rename = "pending")]
     Pending,
@@ -27,18 +29,11 @@ impl JobStatus {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
-pub enum JobTypeEnum {
+#[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
+#[postgres(name = "job_type", rename_all = "lowercase")]
+pub enum JobType {
     #[serde(rename = "generate_thumbnail")]
     GenerateThumbnail,
-}
-
-impl JobTypeEnum {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            JobTypeEnum::GenerateThumbnail => "generate_thumbnail",
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -49,7 +44,7 @@ pub struct MediaJobData {
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct JobRequest {
-    pub job_type: JobTypeEnum,
+    pub job_type: JobType,
     pub entity_id: Uuid,
     pub job_data: serde_json::Value,
 }
@@ -58,7 +53,7 @@ pub struct JobRequest {
 pub struct Job {
     pub wid: Uuid,
     pub id: Uuid,
-    pub job_type: String,
+    pub job_type: JobType,
     pub status: String,
     pub entity_id: Option<Uuid>, // For media_id, note_id, etc.
     pub job_data: Option<serde_json::Value>, // Additional job parameters
@@ -79,11 +74,8 @@ impl Schema for Job {
                     "UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE",
                 ),
                 ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
-                ("job_type", "TEXT NOT NULL"),
-                (
-                    "status",
-                    "TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'failed'))",
-                ),
+                ("job_type", "job_type NOT NULL"),
+                ("status", "job_status NOT NULL"),
                 ("entity_id", "UUID"), // For media_id, note_id, etc.
                 ("job_data", "JSON"),  // Additional job parameters
                 ("result", "JSON"),

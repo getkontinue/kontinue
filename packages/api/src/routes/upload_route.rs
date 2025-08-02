@@ -17,7 +17,7 @@ use crate::{
 };
 use crate::{
     middlewares,
-    schemas::{JobTypeEnum, MediaJobData},
+    schemas::{JobType, MediaJobData},
 };
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -137,7 +137,7 @@ async fn finish_upload(
             .job_queue
             .create_job(
                 user.wid,
-                JobTypeEnum::GenerateThumbnail,
+                JobType::GenerateThumbnail,
                 id,
                 job_data_json.clone(),
             )

@@ -18,7 +18,7 @@ export default function RegisterScreen() {
 
   const registerMutation = $api.useMutation("post", "/users/register", {
     onSuccess: () => {
-      router.replace("/")
+      router.replace("/(root)/(app)/(drawer)/(tabs)")
     },
   })
 

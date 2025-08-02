@@ -1753,6 +1753,18 @@
           }
         }
       },
+      "NotePriority": {
+        "type": "string",
+        "enum": [
+          "lowest",
+          "lower",
+          "low",
+          "default",
+          "high",
+          "higher",
+          "highest"
+        ]
+      },
       "NoteResponse": {
         "type": "object",
         "required": [
@@ -1761,6 +1773,7 @@
           "title",
           "description",
           "description_json",
+          "note_type",
           "completed",
           "priority",
           "note_order",
@@ -1794,8 +1807,11 @@
             "type": "integer",
             "format": "int32"
           },
+          "note_type": {
+            "$ref": "#/components/schemas/NoteType"
+          },
           "priority": {
-            "type": "string"
+            "$ref": "#/components/schemas/NotePriority"
           },
           "start_date": {
             "type": [
@@ -1816,6 +1832,13 @@
             "format": "uuid"
           }
         }
+      },
+      "NoteType": {
+        "type": "string",
+        "enum": [
+          "note",
+          "task"
+        ]
       },
       "NoteUpdateRequest": {
         "type": "object",

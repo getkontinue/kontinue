@@ -594,6 +594,8 @@ export type components = {
             /** Format: date-time */
             updated_at: string;
         };
+        /** @enum {string} */
+        NotePriority: "lowest" | "lower" | "low" | "default" | "high" | "higher" | "highest";
         NoteResponse: {
             completed: boolean;
             /** Format: date-time */
@@ -606,7 +608,8 @@ export type components = {
             id: string;
             /** Format: int32 */
             note_order: number;
-            priority: string;
+            note_type: components["schemas"]["NoteType"];
+            priority: components["schemas"]["NotePriority"];
             /** Format: date-time */
             start_date?: string | null;
             title: string;
@@ -615,6 +618,8 @@ export type components = {
             /** Format: uuid */
             wid: string;
         };
+        /** @enum {string} */
+        NoteType: "note" | "task";
         NoteUpdateRequest: {
             completed?: boolean | null;
             description?: string | null;

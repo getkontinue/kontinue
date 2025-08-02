@@ -158,7 +158,7 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
         keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 70}
       >
         <ScrollView style={styles.container} contentContainerStyle={{ gap: 16 }}>
-          <View style={styles.titleContainer}>
+          {/* <View style={styles.titleContainer}>
             <KEditableText
               defaultValue={currentTitle}
               onChangeText={(text) => updateField("title", text)}
@@ -166,7 +166,19 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
               style={styles.titleWrapper}
               textStyle={styles.titleText}
             />
-          </View>
+          </View> */}
+
+          <KListSection title="Description">
+            <View style={styles.descriptionContainer}>
+              <RichText
+                initialText={note.data?.description ?? ""}
+                initialContent={note.data?.description_json ?? {}}
+                onChange={(state) => {
+                  updateDescription(state.text, state.json)
+                }}
+              />
+            </View>
+          </KListSection>
 
           <KListSection title="Details">
             <KListItem>
@@ -200,18 +212,6 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
                 size="compact"
               />
             </KListItem>
-          </KListSection>
-
-          <KListSection title="Description">
-            <View style={styles.descriptionContainer}>
-              <RichText
-                initialText={note.data?.description ?? ""}
-                initialContent={note.data?.description_json ?? {}}
-                onChange={(state) => {
-                  updateDescription(state.text, state.json)
-                }}
-              />
-            </View>
           </KListSection>
 
           <KListSection title="Media">

@@ -7,7 +7,7 @@ use tokio::time::sleep;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
-use crate::schemas::{JobStatus, JobTypeEnum, MediaJobData};
+use crate::schemas::{JobStatus, JobType, MediaJobData};
 use crate::utils::storage::StorageDriver;
 
 pub struct JobQueue {
@@ -15,6 +15,19 @@ pub struct JobQueue {
     storage: Arc<StorageDriver>,
     workers: Vec<JoinHandle<()>>,
     shutdown_signal: tokio::sync::broadcast::Sender<()>,
+}
+
+impl Clone for JobQueue {
+    fn clone(&self) -> Self {
+        // Create a new job queue with the same configuration
+        // This is mainly for shutdown purposes where we need to access the shutdown method
+        Self {
+            db_pool: self.db_pool.clone(),
+            storage: self.storage.clone(),
+            workers: Vec::new(), // Empty workers vec for the clone
+            shutdown_signal: self.shutdown_signal.clone(),
+        }
+    }
 }
 
 pub struct JobWorker {
@@ -58,7 +71,7 @@ impl JobQueue {
     pub async fn create_job(
         &self,
         wid: Uuid,
-        job_type: JobTypeEnum,
+        job_type: JobType,
         entity_id: Uuid,
         job_data: serde_json::Value,
     ) -> Result<Uuid, String> {
@@ -74,8 +87,8 @@ impl JobQueue {
             &[
                 &job_id,
                 &wid,
-                &job_type.as_str(),
-                &JobStatus::Pending.as_str(),
+                &job_type,
+                &JobStatus::Pending,
                 &entity_id,
                 &job_data,
             ],
@@ -138,7 +151,6 @@ impl JobWorker {
     }
 
     async fn work_loop(&self) {
-        // Acquire semaphore permit (limit concurrent jobs)
         let _permit = self.semaphore.acquire().await.unwrap();
 
         // Look for pending jobs

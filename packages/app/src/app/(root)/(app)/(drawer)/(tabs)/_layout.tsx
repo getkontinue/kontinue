@@ -34,6 +34,7 @@ export default function TabLayout() {
         title: payload.body.title,
         description: "",
         description_json: {},
+        note_type: "note",
         completed: false,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -188,6 +189,13 @@ export default function TabLayout() {
             )
           },
           tabBarIcon: ({ color }) => <KIcon name="home" />,
+        }}
+      />
+      <Tabs.Screen
+        name="new-note"
+        options={{
+          title: "New Note",
+          tabBarIcon: ({ color }) => <KIcon name="plus square" />,
         }}
       />
       <Tabs.Screen

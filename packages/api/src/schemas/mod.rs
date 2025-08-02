@@ -24,14 +24,12 @@ fn create_table(table_name: &str, vec: Vec<(&'static str, &'static str)>) -> Str
     )
 }
 
-pub use job_schema::{Job, JobRequest, JobStatus, JobTypeEnum, MediaJobData};
-pub use label_schema::Label;
-pub use note_media_schema::{NoteMedia, NoteMediaRequest, NoteMediaResponse};
-pub use note_schema::Note;
-pub use project_lane_schema::ProjectLane;
-pub use project_schema::Project;
-pub use relations::{
-    NoteLabel, NoteNoteRelation, NoteUserAssignment, ProjectNote, UserRole, UserSession,
-};
-pub use user_schema::User;
-pub use workspace_schema::Workspace;
+pub use job_schema::*;
+pub use label_schema::*;
+pub use note_media_schema::*;
+pub use note_schema::*;
+pub use project_lane_schema::*;
+pub use project_schema::*;
+pub use relations::*;
+pub use user_schema::*;
+pub use workspace_schema::*;
