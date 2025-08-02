@@ -8,12 +8,12 @@ import { useTheme } from "@/theme/useTheme"
 
 import { MediaAttachment } from "./MediaAttachment"
 
-type TaskMediaResponse = components["schemas"]["TaskMediaResponse"]
+type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 interface MediaGalleryProps {
-  media: TaskMediaResponse[]
+  media: NoteMediaResponse[]
   onDeleteMedia?: (mediaId: string) => void
-  onMediaPress?: (media: TaskMediaResponse) => void
+  onMediaPress?: (media: NoteMediaResponse) => void
 }
 
 export function MediaGallery({ media, onDeleteMedia, onMediaPress }: MediaGalleryProps) {

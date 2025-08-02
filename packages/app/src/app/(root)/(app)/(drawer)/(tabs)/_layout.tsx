@@ -22,13 +22,13 @@ export default function TabLayout() {
   const navigation = useNavigation()
 
   const safeAreaInsets = useSafeAreaInsets()
-  const tasksOptions = $api.queryOptions("get", "/tasks")
+  const notesOptions = $api.queryOptions("get", "/notes")
   const { me } = useMe()
 
-  const [taskInput, setTaskInput] = useState("")
-  const createTaskMutation = $api.useMutation("post", "/tasks", {
+  const [noteInput, setNoteInput] = useState("")
+  const createNoteMutation = $api.useMutation("post", "/notes", {
     onMutate: (payload) => {
-      const newTask: components["schemas"]["TaskResponse"] = {
+      const newNote: components["schemas"]["NoteResponse"] = {
         id: payload.body.id || v4(),
         wid: me?.current_workspace!,
         title: payload.body.title,
@@ -38,22 +38,22 @@ export default function TabLayout() {
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         priority: "default",
-        task_order: 0,
+        note_order: 0,
         end_date: null,
         start_date: null,
       }
 
-      $api.setQueryData(tasksOptions, (oldData) => {
-        return mapItemIntoList(newTask, "id")(oldData)
+      $api.setQueryData(notesOptions, (oldData) => {
+        return mapItemIntoList(newNote, "id")(oldData)
       })
-      setTaskInput("")
+      setNoteInput("")
     },
     onSuccess: (data) => {
-      $api.setQueryData(tasksOptions, mapItemIntoList(data, "id"))
-      setTaskInput("")
+      $api.setQueryData(notesOptions, mapItemIntoList(data, "id"))
+      setNoteInput("")
     },
     scope: {
-      id: "tasks",
+      id: "notes",
     },
   })
 
@@ -153,17 +153,17 @@ export default function TabLayout() {
                   <KInput
                     variant="soft"
                     placeholder="What's on your mind?"
-                    value={taskInput}
-                    onChangeText={setTaskInput}
+                    value={noteInput}
+                    onChangeText={setNoteInput}
                     returnKeyType="done"
                     onSubmitEditing={() => {
-                      createTaskMutation.mutate({
+                      createNoteMutation.mutate({
                         body: {
                           id: v4(),
-                          title: taskInput,
+                          title: noteInput,
                         },
                       })
-                      setTaskInput("")
+                      setNoteInput("")
                     }}
                   >
                     <KInput.Slot />
@@ -171,13 +171,13 @@ export default function TabLayout() {
                       size="slot"
                       variant="ghost"
                       onPress={() => {
-                        createTaskMutation.mutate({
+                        createNoteMutation.mutate({
                           body: {
                             id: v4(),
-                            title: taskInput,
+                            title: noteInput,
                           },
                         })
-                        setTaskInput("")
+                        setNoteInput("")
                       }}
                     >
                       <KIcon name="plus circle" size="slot" />

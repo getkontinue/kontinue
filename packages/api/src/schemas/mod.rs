@@ -1,10 +1,10 @@
 mod job_schema;
 mod label_schema;
+mod note_media_schema;
+mod note_schema;
 mod project_lane_schema;
 mod project_schema;
 mod relations;
-mod task_media_schema;
-mod task_schema;
 mod user_schema;
 mod workspace_schema;
 
@@ -26,12 +26,12 @@ fn create_table(table_name: &str, vec: Vec<(&'static str, &'static str)>) -> Str
 
 pub use job_schema::{Job, JobRequest, JobStatus, JobTypeEnum, MediaJobData};
 pub use label_schema::Label;
+pub use note_media_schema::{NoteMedia, NoteMediaRequest, NoteMediaResponse};
+pub use note_schema::Note;
 pub use project_lane_schema::ProjectLane;
 pub use project_schema::Project;
 pub use relations::{
-    ProjectTask, TaskLabel, TaskTaskRelation, TaskUserAssignment, UserRole, UserSession,
+    NoteLabel, NoteNoteRelation, NoteUserAssignment, ProjectNote, UserRole, UserSession,
 };
-pub use task_media_schema::{TaskMedia, TaskMediaRequest, TaskMediaResponse};
-pub use task_schema::Task;
 pub use user_schema::User;
 pub use workspace_schema::Workspace;

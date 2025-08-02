@@ -12,7 +12,7 @@ use crate::{
     SharedState,
     middlewares::auth::SessionUser,
     row_ext::RowExt,
-    schemas::TaskMediaResponse,
+    schemas::NoteMediaResponse,
     utils::{errors::AppError, storage::UploadToken},
 };
 use crate::{
@@ -89,7 +89,7 @@ async fn download_file(
     params(("id" = Uuid, Path, description = "Media ID")),
     description = "Indicate that the upload is complete for a media file.",
     responses(
-        (status = 201, body = TaskMediaResponse, description = "File uploaded successfully"),
+        (status = 201, body = NoteMediaResponse, description = "File uploaded successfully"),
         (status = 400, description = "Invalid token or file data"),
         (status = 401, description = "Invalid or expired token")
     )
@@ -102,7 +102,7 @@ async fn finish_upload(
     let db = state.db.get().await.unwrap();
 
     let row = db.query_one(
-        "UPDATE task_media SET status = 'processing' WHERE id = $1 AND wid = $2 RETURNING file_path, file_type, mime_type",
+        "UPDATE note_media SET status = 'processing' WHERE id = $1 AND wid = $2 RETURNING file_path, file_type, mime_type",
         &[&id, &user.wid],
     )
     .await
@@ -158,7 +158,7 @@ async fn finish_upload(
     description = "Upload file using a signed JWT token (local storage only).",
     request_body(content = Vec<u8>, description = "File data", content_type = "application/octet-stream"),
     responses(
-        (status = 201, body = TaskMediaResponse, description = "File uploaded successfully"),
+        (status = 201, body = NoteMediaResponse, description = "File uploaded successfully"),
         (status = 400, description = "Invalid token or file data"),
         (status = 401, description = "Invalid or expired token")
     )

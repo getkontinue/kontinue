@@ -6,19 +6,19 @@ use uuid::Uuid;
 use crate::schemas::{Schema, create_table};
 
 #[derive(ToSchema, Serialize)]
-pub struct TaskLabel {
+pub struct NoteNoteRelation {
     pub wid: Uuid,
     pub id: Uuid,
-    pub task_id: Uuid,
-    pub label_id: Uuid,
-    pub assigned_at: DateTime<Utc>,
-    pub assigned_by: Uuid,
+    pub note_id: Uuid,
+    pub related_note_id: Uuid,
+    pub relation_type: String,
+    pub created_at: DateTime<Utc>,
 }
 
-impl Schema for TaskLabel {
+impl Schema for NoteNoteRelation {
     fn table_definition() -> String {
         create_table(
-            "task_labels",
+            "note_note_relations",
             vec![
                 (
                     "wid",
@@ -26,15 +26,15 @@ impl Schema for TaskLabel {
                 ),
                 ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 (
-                    "task_id",
-                    "UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
+                    "note_id",
+                    "UUID NOT NULL REFERENCES notes(id) ON DELETE CASCADE",
                 ),
                 (
-                    "label_id",
-                    "UUID NOT NULL REFERENCES labels(id) ON DELETE CASCADE",
+                    "related_note_id",
+                    "UUID NOT NULL REFERENCES notes(id) ON DELETE CASCADE",
                 ),
-                ("assigned_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
-                ("assigned_by", "UUID NOT NULL"),
+                ("relation_type", "TEXT NOT NULL"),
+                ("created_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"),
             ],
         )
     }

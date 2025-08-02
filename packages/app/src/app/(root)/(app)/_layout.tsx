@@ -10,29 +10,29 @@ export const unstable_settings = {
   initialRouteName: "(drawer)",
 }
 
-type TaskNavigationButtonsProps = {
-  taskId: string | undefined
+type NoteNavigationButtonsProps = {
+  noteId: string | undefined
 }
-function TaskNavigationButtons({ taskId }: TaskNavigationButtonsProps) {
-  const tasksQuery = $api.useQuery("get", "/tasks")
+function NoteNavigationButtons({ noteId }: NoteNavigationButtonsProps) {
+  const notesQuery = $api.useQuery("get", "/notes")
 
-  if (!tasksQuery.data || !taskId) return null
+  if (!notesQuery.data || !noteId) return null
 
-  const currentIndex = tasksQuery.data.findIndex((task) => task.id === taskId)
+  const currentIndex = notesQuery.data.findIndex((note) => note.id === noteId)
   const hasPrevious = currentIndex > 0
-  const hasNext = currentIndex < tasksQuery.data.length - 1
+  const hasNext = currentIndex < notesQuery.data.length - 1
 
   const goToPrevious = () => {
     if (hasPrevious) {
-      const previousTask = tasksQuery.data[currentIndex - 1]
-      router.replace(`/tasks/${previousTask.id}`)
+      const previousNote = notesQuery.data[currentIndex - 1]
+      router.replace(`/notes/${previousNote.id}`)
     }
   }
 
   const goToNext = () => {
     if (hasNext) {
-      const nextTask = tasksQuery.data[currentIndex + 1]
-      router.replace(`/tasks/${nextTask.id}`)
+      const nextNote = notesQuery.data[currentIndex + 1]
+      router.replace(`/notes/${nextNote.id}`)
     }
   }
 
@@ -51,11 +51,11 @@ function TaskNavigationButtons({ taskId }: TaskNavigationButtonsProps) {
 type ScreenProps = Parameters<typeof Stack.Screen>[0]["options"]
 
 export default function AppLayout() {
-  const { taskId } = useGlobalSearchParams<{ taskId?: string }>()
+  const { noteId } = useGlobalSearchParams<{ noteId?: string }>()
 
-  const task = $api.useQuery("get", "/tasks/{id}", {
-    params: { path: { id: taskId! } },
-    enabled: !!taskId,
+  const note = $api.useQuery("get", "/notes/{id}", {
+    params: { path: { id: noteId! } },
+    enabled: !!noteId,
   })
 
   return (
@@ -63,13 +63,13 @@ export default function AppLayout() {
       <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
       <Stack.Screen name="first-workspace" options={{ headerShown: false }} />
       <Stack.Screen
-        name="tasks/[taskId]"
+        name="notes/[noteId]"
         options={Platform.select({
           web: KModal.Presentation,
           default: {
             headerShown: true,
             headerTitle: () =>
-              task.data?.completed ? (
+              note.data?.completed ? (
                 <TouchableOpacity onPress={() => {}}>
                   <KLabel variant="outline" size="slot">
                     <KIcon name="check" size="slot-slot" color="#4a4a4a" />
@@ -83,7 +83,7 @@ export default function AppLayout() {
               ),
             headerBackTitle: "Back",
             headerBackground: () => <BlurBackgroundView />,
-            headerRight: () => <TaskNavigationButtons taskId={taskId} />,
+            headerRight: () => <NoteNavigationButtons noteId={noteId} />,
             animation: "none",
           } as ScreenProps,
         })}

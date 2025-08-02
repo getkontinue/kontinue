@@ -60,7 +60,7 @@ pub struct Job {
     pub id: Uuid,
     pub job_type: String,
     pub status: String,
-    pub entity_id: Option<Uuid>, // For media_id, task_id, etc.
+    pub entity_id: Option<Uuid>, // For media_id, note_id, etc.
     pub job_data: Option<serde_json::Value>, // Additional job parameters
     pub result: Option<serde_json::Value>,
     pub error_message: Option<String>,
@@ -84,7 +84,7 @@ impl Schema for Job {
                     "status",
                     "TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'failed'))",
                 ),
-                ("entity_id", "UUID"), // For media_id, task_id, etc.
+                ("entity_id", "UUID"), // For media_id, note_id, etc.
                 ("job_data", "JSON"),  // Additional job parameters
                 ("result", "JSON"),
                 ("error_message", "TEXT"),

@@ -8,12 +8,12 @@ import { KButton, KIcon, KListSection, KPopup, KText } from "@/components/ui"
 import { constants } from "@/theme"
 import { useTheme } from "@/theme/useTheme"
 
-type TaskMediaResponse = components["schemas"]["TaskMediaResponse"]
+type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 interface MediaAttachmentProps {
-  media: TaskMediaResponse
+  media: NoteMediaResponse
   onDelete?: (mediaId: string) => void
-  onPress?: (media: TaskMediaResponse) => void
+  onPress?: (media: NoteMediaResponse) => void
 }
 
 export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentProps) {

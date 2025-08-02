@@ -7,7 +7,7 @@ import Sortable, { type SortableGridRenderItem } from "react-native-sortables"
 
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
-import { TaskItem } from "@/components/TaskItem"
+import { NoteItem } from "@/components/NoteItem"
 import { constants, useTheme } from "@/theme"
 import { arrayMove } from "@/util/array"
 
@@ -30,30 +30,30 @@ export default function HomeScreen() {
   const scrollableRef = useAnimatedRef<Animated.ScrollView>()
   const headerHeight = useHeaderHeight()
 
-  const taskQuery = $api.useQuery("get", "/tasks")
+  const noteQuery = $api.useQuery("get", "/notes")
 
-  const moveTaskMutation = $api.useMutation("post", "/tasks/{id}/move", {
+  const moveNoteMutation = $api.useMutation("post", "/notes/{id}/move", {
     onMutate: (payload) => {
-      const tasksOptions = $api.queryOptions("get", "/tasks")
-      $api.setQueryData(tasksOptions, (oldData) =>
+      const notesOptions = $api.queryOptions("get", "/notes")
+      $api.setQueryData(notesOptions, (oldData) =>
         arrayMove(oldData || [], payload.body.from_index, payload.body.to_index),
       )
     },
     onSuccess: (data) => {
-      $api.invalidateQueries("get", "/tasks")
+      $api.invalidateQueries("get", "/notes")
     },
     scope: {
-      id: "tasks",
+      id: "notes",
     },
   })
 
-  const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["TaskResponse"]>>(({ item }) => {
-    return <TaskItem key={item.id} task={item} />
+  const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(({ item }) => {
+    return <NoteItem key={item.id} note={item} />
   }, [])
 
   return (
     <View style={styles.container}>
-      <View style={styles.taskContainer}>
+      <View style={styles.noteContainer}>
         <Animated.ScrollView
           ref={scrollableRef}
           contentContainerStyle={{ paddingTop: headerHeight }}
@@ -61,11 +61,11 @@ export default function HomeScreen() {
         >
           <Sortable.Grid
             columns={1}
-            data={taskQuery.data || []}
+            data={noteQuery.data || []}
             renderItem={renderItem}
             onDragEnd={(params) => {
               if (params.fromIndex === params.toIndex) return
-              moveTaskMutation.mutate({
+              moveNoteMutation.mutate({
                 params: { path: { id: params.key } },
                 body: {
                   to_index: params.toIndex,
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: constants.spacing[4],
   },
 
-  taskContainer: {
+  noteContainer: {
     flex: 1,
     flexDirection: "column",
   },

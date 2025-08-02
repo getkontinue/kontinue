@@ -47,7 +47,7 @@ The project uses Bun as the package manager and runtime for JavaScript/TypeScrip
 - **API Documentation**: Auto-generated OpenAPI spec using utoipa
 - **Multi-tenancy**: Supports both single-tenant and multi-tenant modes using workspace identifiers (`wid`)
 - **Key modules**:
-  - `routes/` - HTTP route handlers (users, projects, tasks, workspaces)
+  - `routes/` - HTTP route handlers (users, projects, notes, workspaces)
   - `schemas/` - Database models and relations
   - `middlewares/` - Authentication (`auth` and `maybe_auth`) and other middleware
   - `utils/` - Errors, permissions, tokens utilities
@@ -59,7 +59,7 @@ src/
 ├── routes/
 │   ├── mod.rs
 │   ├── project_route.rs    # Project and project lane management
-│   ├── task_route.rs       # Task management, assignments, labels, relations
+│   ├── note_route.rs       # Note management, assignments, labels, relations
 │   ├── user_route.rs       # User and session management
 │   └── workspace_route.rs  # Workspace, label, and role management
 ├── middlewares/
@@ -79,8 +79,8 @@ src/
 ### Role-Based Access Control
 - **owner**: Full workspace access, can manage users and roles
 - **admin**: Can manage all resources except workspace itself, cannot change owner role
-- **projectManager**: Can manage projects, tasks, labels but not users or roles
-- **member**: Can only manage assigned tasks, view-only access to projects
+- **projectManager**: Can manage projects, notes, labels but not users or roles
+- **member**: Can only manage assigned notes, view-only access to projects
 
 ### Database Relationships
 ```
@@ -88,10 +88,10 @@ users
   workspaces (via user_roles)
     projects
       project_lanes
-      tasks (dual ordering: project-level and lane-level)
-        task_labels
-        task_user_assignments
-        task_task_relations (subtasks)
+      notes (dual ordering: project-level and lane-level)
+        note_labels
+        note_user_assignments
+        note_note_relations (subnotes)
     labels
   user_sessions
 ```
@@ -106,7 +106,7 @@ users
 - **Key features**:
   - Offline-first architecture with data synchronization
   - Custom theming system with light/dark mode support
-  - Task management with drag-and-drop ordering
+  - Note management with drag-and-drop ordering
   - Multi-workspace support
 
 ### Packages Overview
@@ -114,10 +114,10 @@ users
 - **ui**: Reusable UI components library for React Native and TypeScript
 - **api**: Rust backend API built with Tokio Axum providing RESTful endpoints
 
-### Task Ordering System
-Tasks maintain dual ordering for flexibility:
-- **Project-level ordering**: Tasks ordered within the entire project
-- **Lane-level ordering**: Tasks ordered within specific project lanes
+### Note Ordering System
+Notes maintain dual ordering for flexibility:
+- **Project-level ordering**: Notes ordered within the entire project
+- **Lane-level ordering**: Notes ordered within specific project lanes
 - Both orders are unique, sequential integers starting from 0
 - Uses simple integer incrementation approach (see DOCS.md for design rationale)
 

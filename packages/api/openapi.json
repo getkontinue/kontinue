@@ -15,6 +15,590 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/notes": {
+      "get": {
+        "tags": [
+          "Note"
+        ],
+        "description": "List all notes in the current workspace.",
+        "operationId": "list_notes",
+        "responses": {
+          "200": {
+            "description": "List of notes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoteResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Create a new note. Only owner, admin, or projectManager can create.",
+        "operationId": "create_note",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The created note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          }
+        }
+      }
+    },
+    "/notes/{id}": {
+      "get": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Get a note by ID.",
+        "operationId": "get_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requested note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Note not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Update a note. Only owner, admin, projectManager, or assigned member can update.",
+        "operationId": "update_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note not found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Delete a note. Only owner, admin, or projectManager can delete.",
+        "operationId": "delete_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note short unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Note deleted"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/add_label": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Add a label to a note. Only owner, admin, or projectManager can add.",
+        "operationId": "add_label",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Label added"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note or label not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/add_relation": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Add a subnote relation. Only owner, admin, or projectManager can add.",
+        "operationId": "add_relation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Relation added"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/assign": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Assign a user to a note. Only owner, admin, or projectManager can assign.",
+        "operationId": "assign_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User assigned"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note or user not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/media": {
+      "get": {
+        "tags": [
+          "Note"
+        ],
+        "description": "List all media attachments for a note.",
+        "operationId": "list_note_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of media attachments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoteMediaResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notes/{id}/media/signed-upload": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Generate a signed URL for uploading media to a note.",
+        "operationId": "generate_signed_upload_url",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateSignedUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed upload URL generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedUploadUrlResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Note not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/media/{media_id}": {
+      "delete": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Delete a media attachment from a note.",
+        "operationId": "delete_note_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "media_id",
+            "in": "path",
+            "description": "Media ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Media deleted successfully"
+          },
+          "404": {
+            "description": "Note or media not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/move": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Change note order",
+        "operationId": "move_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Note moved"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note, project, or lane not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/remove_label": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Remove a label from a note. Only owner, admin, or projectManager can remove.",
+        "operationId": "remove_label",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Label removed"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note or label not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/remove_relation": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Remove a subnote relation. Only owner, admin, or projectManager can remove.",
+        "operationId": "remove_relation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Relation removed"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/unassign": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Unassign a user from a note. Only owner, admin, or projectManager can unassign.",
+        "operationId": "unassign_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "User unassigned"
+          },
+          "403": {
+            "description": "Insufficient permissions"
+          },
+          "404": {
+            "description": "Note or user not found"
+          }
+        }
+      }
+    },
     "/projects": {
       "post": {
         "tags": [
@@ -169,7 +753,7 @@
         "tags": [
           "ProjectLane"
         ],
-        "description": "Delete a project lane by its short unique identifier. Only owner or admin can delete. Moves all tasks to lane 0. Denies if only one lane exists.",
+        "description": "Delete a project lane by its short unique identifier. Only owner or admin can delete. Moves all notes to lane 0. Denies if only one lane exists.",
         "operationId": "delete_project_lane",
         "parameters": [
           {
@@ -358,590 +942,6 @@
         }
       }
     },
-    "/tasks": {
-      "get": {
-        "tags": [
-          "Task"
-        ],
-        "description": "List all tasks in the current workspace.",
-        "operationId": "list_tasks",
-        "responses": {
-          "200": {
-            "description": "List of tasks",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TaskResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Create a new task. Only owner, admin, or projectManager can create.",
-        "operationId": "create_task",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TaskCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "The created task",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaskResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          }
-        }
-      }
-    },
-    "/tasks/{id}": {
-      "get": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Get a task by ID.",
-        "operationId": "get_task",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task short unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The requested task",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaskResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Task not found"
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Update a task. Only owner, admin, projectManager, or assigned member can update.",
-        "operationId": "update_task",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task short unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TaskUpdateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "The updated task",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TaskResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task not found"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Delete a task. Only owner, admin, or projectManager can delete.",
-        "operationId": "delete_task",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task short unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Task deleted"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/add_label": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Add a label to a task. Only owner, admin, or projectManager can add.",
-        "operationId": "add_label",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LabelRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Label added"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task or label not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/add_relation": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Add a subtask relation. Only owner, admin, or projectManager can add.",
-        "operationId": "add_relation",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RelationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Relation added"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/assign": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Assign a user to a task. Only owner, admin, or projectManager can assign.",
-        "operationId": "assign_task",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssignTaskRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "User assigned"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task or user not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/media": {
-      "get": {
-        "tags": [
-          "Task"
-        ],
-        "description": "List all media attachments for a task.",
-        "operationId": "list_task_media",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task ID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "List of media attachments",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TaskMediaResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tasks/{id}/media/signed-upload": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Generate a signed URL for uploading media to a task.",
-        "operationId": "generate_signed_upload_url",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task ID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateSignedUploadRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Signed upload URL generated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignedUploadUrlResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Task not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/media/{media_id}": {
-      "delete": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Delete a media attachment from a task.",
-        "operationId": "delete_task_media",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task ID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "media_id",
-            "in": "path",
-            "description": "Media ID",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Media deleted successfully"
-          },
-          "404": {
-            "description": "Task or media not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/move": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Change task order",
-        "operationId": "move_task",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoveTaskRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Task moved"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task, project, or lane not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/remove_label": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Remove a label from a task. Only owner, admin, or projectManager can remove.",
-        "operationId": "remove_label",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LabelRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Label removed"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task or label not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/remove_relation": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Remove a subtask relation. Only owner, admin, or projectManager can remove.",
-        "operationId": "remove_relation",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RelationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Relation removed"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task not found"
-          }
-        }
-      }
-    },
-    "/tasks/{id}/unassign": {
-      "post": {
-        "tags": [
-          "Task"
-        ],
-        "description": "Unassign a user from a task. Only owner, admin, or projectManager can unassign.",
-        "operationId": "unassign_task",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "Task unique identifier",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssignTaskRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "User unassigned"
-          },
-          "403": {
-            "description": "Insufficient permissions"
-          },
-          "404": {
-            "description": "Task or user not found"
-          }
-        }
-      }
-    },
     "/uploads/download/{*file_key}": {
       "get": {
         "tags": [
@@ -1001,7 +1001,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskMediaResponse"
+                  "$ref": "#/components/schemas/NoteMediaResponse"
                 }
               }
             }
@@ -1055,7 +1055,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TaskMediaResponse"
+                  "$ref": "#/components/schemas/NoteMediaResponse"
                 }
               }
             }
@@ -1538,7 +1538,7 @@
   },
   "components": {
     "schemas": {
-      "AssignTaskRequest": {
+      "AssignNoteRequest": {
         "type": "object",
         "required": [
           "user_id"
@@ -1647,7 +1647,7 @@
           }
         }
       },
-      "MoveTaskRequest": {
+      "MoveNoteRequest": {
         "type": "object",
         "required": [
           "to_index",
@@ -1661,6 +1661,203 @@
           "to_index": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "NoteCreateRequest": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "NoteMediaResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "note_id",
+          "file_name",
+          "file_type",
+          "mime_type",
+          "status",
+          "file_url",
+          "file_size",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "blurhash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "file_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "file_type": {
+            "type": "string"
+          },
+          "file_url": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NoteResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "wid",
+          "title",
+          "description",
+          "description_json",
+          "completed",
+          "priority",
+          "note_order",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "completed": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "description_json": {},
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "wid": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "NoteUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "completed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description_json": {},
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1866,10 +2063,10 @@
       "RelationRequest": {
         "type": "object",
         "required": [
-          "related_task_id"
+          "related_note_id"
         ],
         "properties": {
-          "related_task_id": {
+          "related_note_id": {
             "type": "string",
             "format": "uuid"
           }
@@ -1902,203 +2099,6 @@
           },
           "upload_url": {
             "type": "string"
-          }
-        }
-      },
-      "TaskCreateRequest": {
-        "type": "object",
-        "required": [
-          "title"
-        ],
-        "properties": {
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "project_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          }
-        }
-      },
-      "TaskMediaResponse": {
-        "type": "object",
-        "required": [
-          "id",
-          "task_id",
-          "file_name",
-          "file_type",
-          "mime_type",
-          "status",
-          "file_url",
-          "file_size",
-          "created_at",
-          "updated_at"
-        ],
-        "properties": {
-          "blurhash": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "file_name": {
-            "type": "string"
-          },
-          "file_size": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "file_type": {
-            "type": "string"
-          },
-          "file_url": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "mime_type": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "task_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "thumbnail_url": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "TaskResponse": {
-        "type": "object",
-        "required": [
-          "id",
-          "wid",
-          "title",
-          "description",
-          "description_json",
-          "completed",
-          "priority",
-          "task_order",
-          "created_at",
-          "updated_at"
-        ],
-        "properties": {
-          "completed": {
-            "type": "boolean"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "description": {
-            "type": "string"
-          },
-          "description_json": {},
-          "end_date": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "priority": {
-            "type": "string"
-          },
-          "start_date": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "task_order": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "title": {
-            "type": "string"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "wid": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
-      "TaskUpdateRequest": {
-        "type": "object",
-        "properties": {
-          "completed": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "description": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "description_json": {},
-          "end_date": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "priority": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "start_date": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
           }
         }
       },

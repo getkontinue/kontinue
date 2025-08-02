@@ -23,7 +23,7 @@ mod routes;
 mod schemas;
 mod utils;
 
-use crate::routes::{projects, tasks, uploads, users, workspaces};
+use crate::routes::{notes, projects, uploads, users, workspaces};
 use crate::schemas::Schema;
 use crate::utils::job_queue::JobQueue;
 use crate::utils::storage::{StorageDriver, create_storage_driver};
@@ -92,18 +92,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let drop_tables = settings.get_bool("debug.__CLEAR_DATABASE").unwrap_or(false);
     if drop_tables {
         let db = pool.get().await?;
-        db.execute("DROP TABLE IF EXISTS task_labels", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS project_tasks", &[])
+        db.execute("DROP TABLE IF EXISTS note_labels", &[]).await?;
+        db.execute("DROP TABLE IF EXISTS project_notes", &[])
             .await?;
-        db.execute("DROP TABLE IF EXISTS task_task_relations", &[])
+        db.execute("DROP TABLE IF EXISTS note_note_relations", &[])
             .await?;
         db.execute("DROP TABLE IF EXISTS user_roles", &[]).await?;
         db.execute("DROP TABLE IF EXISTS user_sessions", &[])
             .await?;
-        db.execute("DROP TABLE IF EXISTS task_user_assignments", &[])
+        db.execute("DROP TABLE IF EXISTS note_user_assignments", &[])
             .await?;
-        db.execute("DROP TABLE IF EXISTS task_media", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS tasks", &[]).await?;
+        db.execute("DROP TABLE IF EXISTS note_media", &[]).await?;
+        db.execute("DROP TABLE IF EXISTS notes", &[]).await?;
         db.execute("DROP TABLE IF EXISTS users", &[]).await?;
         db.execute("DROP TABLE IF EXISTS project_lanes", &[])
             .await?;
@@ -119,8 +119,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     db.execute(&schemas::Job::table_definition(), &[]).await?;
     db.execute(&schemas::User::table_definition(), &[]).await?;
-    db.execute(&schemas::Task::table_definition(), &[]).await?;
-    db.execute(&schemas::TaskMedia::table_definition(), &[])
+    db.execute(&schemas::Note::table_definition(), &[]).await?;
+    db.execute(&schemas::NoteMedia::table_definition(), &[])
         .await?;
     db.execute(&schemas::Project::table_definition(), &[])
         .await?;
@@ -133,13 +133,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     db.execute(&schemas::UserRole::table_definition(), &[])
         .await?;
-    db.execute(&schemas::TaskUserAssignment::table_definition(), &[])
+    db.execute(&schemas::NoteUserAssignment::table_definition(), &[])
         .await?;
-    db.execute(&schemas::TaskTaskRelation::table_definition(), &[])
+    db.execute(&schemas::NoteNoteRelation::table_definition(), &[])
         .await?;
-    db.execute(&schemas::TaskLabel::table_definition(), &[])
+    db.execute(&schemas::NoteLabel::table_definition(), &[])
         .await?;
-    db.execute(&schemas::ProjectTask::table_definition(), &[])
+    db.execute(&schemas::ProjectNote::table_definition(), &[])
         .await?;
 
     let server_host = settings
@@ -179,7 +179,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nest("/users", users::get_routes(&state))
         .nest("/workspaces", workspaces::get_routes(&state))
         .nest("/projects", projects::get_routes(&state))
-        .nest("/tasks", tasks::get_routes(&state))
+        .nest("/notes", notes::get_routes(&state))
         .nest("/uploads", uploads::get_upload_routes(&state))
         .layer(ClientIpSource::ConnectInfo.into_extension())
         .layer(CompressionLayer::new())

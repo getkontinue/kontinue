@@ -116,7 +116,7 @@ impl LocalStorageDriver {
         file_key: &PathBuf,
         file_data: &Vec<u8>,
     ) -> Result<String, StorageError> {
-        // Create task-specific directory
+        // Create note-specific directory
         let file_path = self.base_path.join(file_key);
         let file_dir = file_path.parent().unwrap();
 

@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::schemas::{Schema, create_table};
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
-pub enum TaskPriority {
+pub enum NotePriority {
     #[serde(rename = "lowest")]
     Lowest,
     #[serde(rename = "lower")]
@@ -23,16 +23,16 @@ pub enum TaskPriority {
     Highest,
 }
 
-impl TaskPriority {
+impl NotePriority {
     pub fn as_str(&self) -> &'static str {
         match self {
-            TaskPriority::Lowest => "lowest",
-            TaskPriority::Lower => "lower",
-            TaskPriority::Low => "low",
-            TaskPriority::Default => "default",
-            TaskPriority::High => "high",
-            TaskPriority::Higher => "higher",
-            TaskPriority::Highest => "highest",
+            NotePriority::Lowest => "lowest",
+            NotePriority::Lower => "lower",
+            NotePriority::Low => "low",
+            NotePriority::Default => "default",
+            NotePriority::High => "high",
+            NotePriority::Higher => "higher",
+            NotePriority::Highest => "highest",
         }
     }
 }
@@ -48,15 +48,15 @@ pub struct RepeatInterval {
 }
 
 #[derive(ToSchema, Serialize)]
-pub struct Task {
+pub struct Note {
     pub wid: Uuid,
     pub id: Uuid,
     pub title: String,
     pub description: String,
     pub description_json: serde_json::Value,
     pub completed: bool,
-    pub priority: TaskPriority,
-    pub task_order: i32,
+    pub priority: NotePriority,
+    pub note_order: i32,
     pub repeat_interval: Option<RepeatInterval>,
     pub start_date: DateTime<Utc>,
     pub end_date: DateTime<Utc>,
@@ -64,10 +64,10 @@ pub struct Task {
     pub updated_at: DateTime<Utc>,
 }
 
-impl Schema for Task {
+impl Schema for Note {
     fn table_definition() -> String {
         create_table(
-            "tasks",
+            "notes",
             vec![
                 (
                     "wid",
@@ -82,7 +82,7 @@ impl Schema for Task {
                     "priority",
                     "TEXT NOT NULL CHECK (priority IN ('lowest', 'lower', 'low', 'default', 'high', 'higher', 'highest')) DEFAULT 'default'",
                 ),
-                ("task_order", "INTEGER NOT NULL DEFAULT 0"),
+                ("note_order", "INTEGER NOT NULL DEFAULT 0"),
                 ("repeat_interval", "JSONB"),
                 ("start_date", "TIMESTAMPTZ"),
                 ("end_date", "TIMESTAMPTZ"),

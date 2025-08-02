@@ -2,7 +2,7 @@
 applyTo: "**"
 ---
 # Kontinue project
-This project is a full-stack application built with Rust and React, designed to manage tasks, projects, and workflows.
+This project is a full-stack application built with Rust and React, designed to manage notes, projects, and workflows.
 
 ## Available packages
 - app
@@ -39,7 +39,7 @@ src
 │── routes
 │   ├── mod.rs
 │   ├── project_route.rs
-│   ├── task_route.rs
+│   ├── note_route.rs
 │   ├── user_route.rs
 │   └── workspace_route.rs
 ├── middlewares
@@ -48,7 +48,7 @@ src
 │── schemas
 │   ├── mod.rs
 │   ├── label_schema.rs
-│   ├── task_schema.rs
+│   ├── note_schema.rs
 │   ├── user_schema.rs
 │   ├── project_schema.rs
 │   ├── project_lane_schema.rs
@@ -56,10 +56,10 @@ src
 │   ├── workspace_schema.rs
 │   └── relations
 │       ├── mod.rs
-│       ├── task_label_relation.rs
-│       ├── task_task_relation.rs
-│       ├── task_user_assignment_relation.rs
-│       ├── project_task_relation.rs
+│       ├── note_label_relation.rs
+│       ├── note_note_relation.rs
+│       ├── note_user_assignment_relation.rs
+│       ├── project_note_relation.rs
 │       ├── user_session_relation.rs
 │       └── user_role_relation.rs
 └── utils
@@ -77,39 +77,39 @@ users
   workspaces
     projects
       project_lanes
-      tasks
-        task_labels
-        task_user_assignments
-        task_task_relations
+      notes
+        note_labels
+        note_user_assignments
+        note_note_relations
     labels
   user_sessions
   user_roles
 ```
 
-In the project_task relation tasks have two individual orders, one for the project and one for their project lane. This allows tasks to be ordered within a project and within a project lane independently. The order should always be unique and strictly sequential starting from 0.
+In the project_note relation notes have two individual orders, one for the project and one for their project lane. This allows notes to be ordered within a project and within a project lane independently. The order should always be unique and strictly sequential starting from 0.
 
 ### Routes
 All route handlers are defined in the `routes` directory. Each file contains handlers for a specific resource, such as `user_route.rs` for user-related endpoints. Each route handler has a `get_routes` function that returns a `Router` with the defined routes.
 
-The routes are always registered with their respective path prefix, such as `/users` for user routes, `/projects` for project routes, etc. Individual operations on a resource are handled by path, such as `/users/:id` for user details or `/projects/:id/tasks` for tasks related to a project.
+The routes are always registered with their respective path prefix, such as `/users` for user routes, `/projects` for project routes, etc. Individual operations on a resource are handled by path, such as `/users/:id` for user details or `/projects/:id/notes` for notes related to a project.
 
 Any route that requires authentication has to be extended by the `auth` middleware, which checks for a valid JWT token in the request cookies.
 
 **workspace_route.rs**:
 - Workspace management, such as creating, updating, and deleting workspaces.
-- Label management such as creating, updating, and deleting labels for tasks
+- Label management such as creating, updating, and deleting labels for notes
 - Role management for users within a workspace.
 
 **project_route.rs**:
 - Project management, such as creating, updating, and deleting projects.
 - Project lane management, such as creating, updating, and deleting project lanes.
 
-**task_route.rs**:
-- Task management, such as creating, updating, and deleting tasks.
-- Task assignment management, such as assigning tasks to users.
-- Task label management, such as adding and removing labels from tasks.
-- Task relation management, such as creating and deleting task relations (e.g., subtasks).
-- Moving tasks between projects and project lanes, such as moving a task from one project to another or from one lane to another within the same project.
+**note_route.rs**:
+- Note management, such as creating, updating, and deleting notes.
+- Note assignment management, such as assigning notes to users.
+- Note label management, such as adding and removing labels from notes.
+- Note relation management, such as creating and deleting note relations (e.g., subnotes).
+- Moving notes between projects and project lanes, such as moving a note from one project to another or from one lane to another within the same project.
 
 **user_route.rs**:
 - User management, such as updating and deleting the current users.
@@ -121,7 +121,7 @@ All middleware functions are defined in the `middlewares` directory. Each file c
 The `auth` middleware is defined in `middlewares/auth.rs` and requires user authentication, the `maybe_auth` middleware is defined in the same file and processes the token if present but allows requests to proceed without authentication.
 
 ### Schemas
-All data schemas are defined in the `schemas` directory. Each file contains a specific schema. The `relations` subdirectory contains files that define relationships between different schemas (such as `project_task_relation.rs`) or provides additional one-to-many information about schemas (such as `user_session_relation.rs`).
+All data schemas are defined in the `schemas` directory. Each file contains a specific schema. The `relations` subdirectory contains files that define relationships between different schemas (such as `project_note_relation.rs`) or provides additional one-to-many information about schemas (such as `user_session_relation.rs`).
 
 ### Utils
 All utility functions are defined in the `utils` directory. This includes error handling and token management utilities.
@@ -132,8 +132,8 @@ To ensure proper access control, the API uses a role-based access control system
 The value for `role` is a string, one of the following:
 * owner: Full access to all resources, can manage every entity within their workspace and change other users role permissions for this workspace.
 * admin: Can manage all resources, except updating or deleting the workspace itself. Cannot change the owner role.
-* projectManager: Can create, update, and delete resources such as projects, tasks, labels, etc within the workspace, but cannot manage users or change roles.
-* member: Can create, update and delete tasks they are assigned to, but cannot manage projects, labels, or other users. Members can only view projects and tasks.
+* projectManager: Can create, update, and delete resources such as projects, notes, labels, etc within the workspace, but cannot manage users or change roles.
+* member: Can create, update and delete notes they are assigned to, but cannot manage projects, labels, or other users. Members can only view projects and notes.
 
 ## Coding guidelines
 Completely avoid unnecessary comments. Use clear and descriptive variable names. Follow Rust's naming conventions (snake_case for variables and functions, CamelCase for types).

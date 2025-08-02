@@ -494,7 +494,7 @@ async fn update_project_lane(
     delete,
     path = "/lanes/{id}",
     tag = "ProjectLane",
-    description = "Delete a project lane by its short unique identifier. Only owner or admin can delete. Moves all tasks to lane 0. Denies if only one lane exists.",
+    description = "Delete a project lane by its short unique identifier. Only owner or admin can delete. Moves all notes to lane 0. Denies if only one lane exists.",
     params(("id" = Uuid, Path, description = "Project lane short unique identifier")),
     responses((status = 204, description = "Project lane deleted successfully"), (status = 403, description = "Only owner or admin can delete project lane"), (status = 400, description = "Invalid lane id or only one lane exists"))
 )]
@@ -550,11 +550,11 @@ async fn delete_project_lane(
         None => return Err(AppError::InternalServerError("No lane with order 0 found")),
     };
     tx.execute(
-        "UPDATE project_tasks SET project_lane_id = $1 WHERE project_lane_id = $2 AND project_id = $3 AND wid = $4",
+        "UPDATE project_notes SET project_lane_id = $1 WHERE project_lane_id = $2 AND project_id = $3 AND wid = $4",
         &[&target_lane, &id, &project_id, &user.wid],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to move tasks to lane 0"))?;
+    .map_err(|_| AppError::InternalServerError("Failed to move notes to lane 0"))?;
     tx.execute("DELETE FROM project_lanes WHERE id = $1", &[&id])
         .await
         .map_err(|_| AppError::InternalServerError("Failed to delete project lane"))?;

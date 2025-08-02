@@ -31,9 +31,9 @@ impl MediaStatus {
     }
 }
 #[derive(ToSchema, Serialize)]
-pub struct TaskMedia {
+pub struct NoteMedia {
     pub id: Uuid,
-    pub task_id: Uuid,
+    pub note_id: Uuid,
     pub wid: Uuid,
     pub file_name: String,
     pub file_path: String,
@@ -48,16 +48,16 @@ pub struct TaskMedia {
 }
 
 #[derive(ToSchema, Serialize)]
-pub struct TaskMediaRequest {
+pub struct NoteMediaRequest {
     pub file_name: String,
     pub file_type: String,
     pub mime_type: String,
 }
 
 #[derive(ToSchema, Serialize)]
-pub struct TaskMediaResponse {
+pub struct NoteMediaResponse {
     pub id: Uuid,
-    pub task_id: Uuid,
+    pub note_id: Uuid,
     pub file_name: String,
     pub file_type: String,
     pub mime_type: String,
@@ -70,15 +70,15 @@ pub struct TaskMediaResponse {
     pub updated_at: DateTime<Utc>,
 }
 
-impl Schema for TaskMedia {
+impl Schema for NoteMedia {
     fn table_definition() -> String {
         create_table(
-            "task_media",
+            "note_media",
             vec![
                 ("id", "UUID PRIMARY KEY DEFAULT gen_random_uuid()"),
                 (
-                    "task_id",
-                    "UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE",
+                    "note_id",
+                    "UUID NOT NULL REFERENCES notes(id) ON DELETE CASCADE",
                 ),
                 (
                     "wid",

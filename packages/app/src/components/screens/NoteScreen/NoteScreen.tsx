@@ -10,65 +10,65 @@ import { KCheckbox, KEditableText, KInput, KListItem, KListSection, KText } from
 import { KDatePicker } from "@/components/ui/KDatePicker"
 import { useDebounceFields } from "@/hooks/useDebounce"
 
-type Task = components["schemas"]["TaskResponse"]
-type TaskMediaResponse = components["schemas"]["TaskMediaResponse"]
+type Note = components["schemas"]["NoteResponse"]
+type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
-export type TaskScreenProps = {
-  taskId: string
+export type NoteScreenProps = {
+  noteId: string
 }
 
-export function TaskScreen({ taskId }: TaskScreenProps) {
-  const task = $api.useQuery("get", "/tasks/{id}", {
-    params: { path: { id: taskId } },
+export function NoteScreen({ noteId }: NoteScreenProps) {
+  const note = $api.useQuery("get", "/notes/{id}", {
+    params: { path: { id: noteId } },
   })
-  const taskOptions = $api.queryOptions("get", "/tasks/{id}", {
-    params: { path: { id: taskId } },
-  })
-
-  const taskMedia = $api.useQuery("get", "/tasks/{id}/media", {
-    params: { path: { id: taskId } },
+  const noteOptions = $api.queryOptions("get", "/notes/{id}", {
+    params: { path: { id: noteId } },
   })
 
-  const updateTask = $api.useMutation("put", "/tasks/{id}", {
+  const noteMedia = $api.useQuery("get", "/notes/{id}/media", {
+    params: { path: { id: noteId } },
+  })
+
+  const updateNote = $api.useMutation("put", "/notes/{id}", {
     onMutate: (variables) => {
-      queryClient.cancelQueries({ queryKey: ["get", "/tasks/{id}"] })
+      queryClient.cancelQueries({ queryKey: ["get", "/notes/{id}"] })
 
-      const update = variables.body as Partial<Task>
+      const update = variables.body as Partial<Note>
 
-      $api.setQueryData(taskOptions, (prevData) => ({
+      $api.setQueryData(noteOptions, (prevData) => ({
         ...prevData,
         ...update,
       }))
 
-      return { previousTask: task.data }
+      return { previousNote: note.data }
     },
     onSettled: () => {
-      $api.invalidateQueries("get", "/tasks/{id}")
+      $api.invalidateQueries("get", "/notes/{id}")
     },
   })
 
-  const generateSignedUploadUrl = $api.useMutation("post", "/tasks/{id}/media/signed-upload")
+  const generateSignedUploadUrl = $api.useMutation("post", "/notes/{id}/media/signed-upload")
 
   const finishUpload = $api.useMutation("post", "/uploads/finish/{id}")
 
-  const deleteMedia = $api.useMutation("delete", "/tasks/{id}/media/{media_id}", {
+  const deleteMedia = $api.useMutation("delete", "/notes/{id}/media/{media_id}", {
     onSuccess: () => {
-      $api.invalidateQueries("get", "/tasks/{id}/media")
+      $api.invalidateQueries("get", "/notes/{id}/media")
     },
   })
 
   const debouncedSave = useDebounceFields((changes: Record<string, any>) => {
-    updateTask.mutate({
-      params: { path: { id: taskId } },
+    updateNote.mutate({
+      params: { path: { id: noteId } },
       body: changes,
     })
   }, 1000)
 
-  const queryOptions = $api.queryOptions("get", "/tasks/{id}", {
-    params: { path: { id: taskId } },
+  const queryOptions = $api.queryOptions("get", "/notes/{id}", {
+    params: { path: { id: noteId } },
   })
 
-  const updateField = <T extends keyof Task>(field: T, value: NonNullable<Task[T]>) => {
+  const updateField = <T extends keyof Note>(field: T, value: NonNullable<Note[T]>) => {
     console.log(`Updating field ${field} with value:`, value)
     $api.setQueryData(queryOptions, (prevData) => ({
       ...prevData,
@@ -88,7 +88,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
     try {
       // Step 1: Generate signed upload URL
       const signedUrlResponse = await generateSignedUploadUrl.mutateAsync({
-        params: { path: { id: taskId } },
+        params: { path: { id: noteId } },
         body: {
           file_name: file.name,
           file_type: file.type,
@@ -116,7 +116,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
       })
 
       // Invalidate queries to refresh the media list
-      $api.invalidateQueries("get", "/tasks/{id}/media")
+      $api.invalidateQueries("get", "/notes/{id}/media")
     } catch (error) {
       console.error("Failed to upload media:", error)
       throw error
@@ -126,19 +126,19 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
   const handleMediaDelete = async (mediaId: string) => {
     try {
       await deleteMedia.mutateAsync({
-        params: { path: { id: taskId, media_id: mediaId } },
+        params: { path: { id: noteId, media_id: mediaId } },
       })
     } catch (error) {
       console.error("Failed to delete media:", error)
     }
   }
 
-  const handleMediaPress = (media: TaskMediaResponse) => {
+  const handleMediaPress = (media: NoteMediaResponse) => {
     // TODO: Implement media preview/download
     console.log("Media pressed:", media)
   }
 
-  if (task.isLoading) {
+  if (note.isLoading) {
     return (
       <View style={styles.container}>
         <KText>Loading...</KText>
@@ -146,9 +146,9 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
     )
   }
 
-  const currentTitle = task.data?.title || ""
-  const currentCompleted = task.data?.completed || false
-  const currentEndDate = task.data?.end_date || ""
+  const currentTitle = note.data?.title || ""
+  const currentCompleted = note.data?.completed || false
+  const currentEndDate = note.data?.end_date || ""
 
   return (
     <View style={{ flex: 1 }}>
@@ -162,7 +162,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
             <KEditableText
               defaultValue={currentTitle}
               onChangeText={(text) => updateField("title", text)}
-              placeholder="Task title"
+              placeholder="Note title"
               style={styles.titleWrapper}
               textStyle={styles.titleText}
             />
@@ -171,7 +171,7 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
           <KListSection title="Details">
             <KListItem>
               <KText>Priority</KText>
-              <PriorityPicker variant="ghost" size="slot" priority={task.data?.priority as PriorityOption} />
+              <PriorityPicker variant="ghost" size="slot" priority={note.data?.priority as PriorityOption} />
             </KListItem>
 
             <KListItem>
@@ -205,8 +205,8 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
           <KListSection title="Description">
             <View style={styles.descriptionContainer}>
               <RichText
-                initialText={task.data?.description ?? ""}
-                initialContent={task.data?.description_json ?? {}}
+                initialText={note.data?.description ?? ""}
+                initialContent={note.data?.description_json ?? {}}
                 onChange={(state) => {
                   updateDescription(state.text, state.json)
                 }}
@@ -217,9 +217,9 @@ export function TaskScreen({ taskId }: TaskScreenProps) {
           <KListSection title="Media">
             <View style={styles.mediaContainer}>
               <MediaUpload onUpload={handleMediaUpload} disabled={generateSignedUploadUrl.isPending} />
-              {taskMedia.data && (
+              {noteMedia.data && (
                 <MediaGallery
-                  media={taskMedia.data}
+                  media={noteMedia.data}
                   onDeleteMedia={handleMediaDelete}
                   onMediaPress={handleMediaPress}
                 />

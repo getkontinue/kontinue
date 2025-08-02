@@ -16,32 +16,32 @@ use crate::{
     SharedState,
     middlewares::{self, auth::SessionUser},
     row_ext::RowExt,
-    schemas::TaskMediaResponse,
+    schemas::NoteMediaResponse,
     utils::{errors::AppError, storage::SignedUploadUrlResponse},
 };
 
 pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
-        .routes(routes!(list_tasks))
-        .routes(routes!(get_task))
-        .routes(routes!(create_task))
-        .routes(routes!(update_task))
-        .routes(routes!(delete_task))
-        .routes(routes!(assign_task))
-        .routes(routes!(unassign_task))
+        .routes(routes!(list_notes))
+        .routes(routes!(get_note))
+        .routes(routes!(create_note))
+        .routes(routes!(update_note))
+        .routes(routes!(delete_note))
+        .routes(routes!(assign_note))
+        .routes(routes!(unassign_note))
         .routes(routes!(add_label))
         .routes(routes!(remove_label))
         .routes(routes!(add_relation))
         .routes(routes!(remove_relation))
-        .routes(routes!(move_task))
-        .routes(routes!(list_task_media))
-        .routes(routes!(delete_task_media))
+        .routes(routes!(move_note))
+        .routes(routes!(list_note_media))
+        .routes(routes!(delete_note_media))
         .routes(routes!(generate_signed_upload_url))
         .route_layer(from_fn_with_state(state.clone(), middlewares::auth))
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
-pub struct TaskResponse {
+pub struct NoteResponse {
     pub id: Uuid,
     pub wid: Uuid,
     pub title: String,
@@ -49,7 +49,7 @@ pub struct TaskResponse {
     pub description_json: serde_json::Value,
     pub completed: bool,
     pub priority: String,
-    pub task_order: i32,
+    pub note_order: i32,
     pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
@@ -59,33 +59,33 @@ pub struct TaskResponse {
 #[utoipa::path(
     get,
     path = "/",
-    tag = "Task",
-    description = "List all tasks in the current workspace.",
-    responses((status = 200, body = [TaskResponse], description = "List of tasks"))
+    tag = "Note",
+    description = "List all notes in the current workspace.",
+    responses((status = 200, body = [NoteResponse], description = "List of notes"))
 )]
-async fn list_tasks(
+async fn list_notes(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-) -> Result<Json<Vec<TaskResponse>>, AppError> {
+) -> Result<Json<Vec<NoteResponse>>, AppError> {
     let db = state.db.get().await.unwrap();
 
     let rows = db
         .query(
-            "SELECT * FROM tasks WHERE wid = $1 ORDER BY task_order ASC",
+            "SELECT * FROM notes WHERE wid = $1 ORDER BY note_order ASC",
             &[&user.wid],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to list tasks: {e}");
-            AppError::InternalServerError("Failed to list tasks")
+            tracing::error!("Failed to list notes: {e}");
+            AppError::InternalServerError("Failed to list notes")
         })?;
-    let mut tasks = Vec::with_capacity(rows.len());
+    let mut notes = Vec::with_capacity(rows.len());
     for row in rows {
-        tasks.push(TaskResponse {
+        notes.push(NoteResponse {
             id: row.get("id"),
             wid: user.wid,
             title: row.get("title"),
-            task_order: row.get("task_order"),
+            note_order: row.get("note_order"),
             description: row.get("description"),
             description_json: row.get("description_json"),
             completed: row.get("completed"),
@@ -96,36 +96,36 @@ async fn list_tasks(
             updated_at: row.get("updated_at"),
         });
     }
-    Ok(Json(tasks))
+    Ok(Json(notes))
 }
 
 #[utoipa::path(
     get,
     path = "/{id}",
-    tag = "Task",
-    params(("id" = Uuid, Path, description = "Task short unique identifier")),
-    description = "Get a task by ID.",
-    responses((status = 200, body = TaskResponse, description = "The requested task"), (status = 404, description = "Task not found"))
+    tag = "Note",
+    params(("id" = Uuid, Path, description = "Note short unique identifier")),
+    description = "Get a note by ID.",
+    responses((status = 200, body = NoteResponse, description = "The requested note"), (status = 404, description = "Note not found"))
 )]
-async fn get_task(
+async fn get_note(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
     Path(id): Path<Uuid>,
-) -> Result<Json<TaskResponse>, AppError> {
+) -> Result<Json<NoteResponse>, AppError> {
     let db = state.db.get().await.unwrap();
 
     let row = db
         .query_one(
-            "SELECT * FROM tasks WHERE id = $1 AND wid = $2",
+            "SELECT * FROM notes WHERE id = $1 AND wid = $2",
             &[&id, &user.wid],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to get task: {e}");
-            AppError::InternalServerError("Failed to get task")
+            tracing::error!("Failed to get note: {e}");
+            AppError::InternalServerError("Failed to get note")
         })?;
 
-    Ok(Json(TaskResponse {
+    Ok(Json(NoteResponse {
         id: row.get("id"),
         wid: user.wid,
         title: row.get("title"),
@@ -133,7 +133,7 @@ async fn get_task(
         description_json: row.get("description_json"),
         completed: row.get("completed"),
         priority: row.get("priority"),
-        task_order: row.get("task_order"),
+        note_order: row.get("note_order"),
         start_date: row.get("start_date"),
         end_date: row.get("end_date"),
         created_at: row.get("created_at"),
@@ -142,7 +142,7 @@ async fn get_task(
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
-pub struct TaskCreateRequest {
+pub struct NoteCreateRequest {
     pub id: Option<Uuid>,
     pub title: String,
     pub project_id: Option<Uuid>,
@@ -151,16 +151,16 @@ pub struct TaskCreateRequest {
 #[utoipa::path(
     post,
     path = "/",
-    tag = "Task",
-    description = "Create a new task. Only owner, admin, or projectManager can create.",
-    request_body = TaskCreateRequest,
-    responses((status = 201, body = TaskResponse, description = "The created task"), (status = 403, description = "Insufficient permissions"))
+    tag = "Note",
+    description = "Create a new note. Only owner, admin, or projectManager can create.",
+    request_body = NoteCreateRequest,
+    responses((status = 201, body = NoteResponse, description = "The created note"), (status = 403, description = "Insufficient permissions"))
 )]
-async fn create_task(
+async fn create_note(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    Json(payload): Json<TaskCreateRequest>,
-) -> Result<Json<TaskResponse>, AppError> {
+    Json(payload): Json<NoteCreateRequest>,
+) -> Result<Json<NoteResponse>, AppError> {
     let mut db = state.db.get().await.unwrap();
 
     let roles = user.roles.get(&user.wid);
@@ -171,7 +171,7 @@ async fn create_task(
                 .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
         _ => {
             return Err(AppError::Forbidden(
-                "Insufficient permissions to create task",
+                "Insufficient permissions to create note",
             ));
         }
     }
@@ -182,25 +182,25 @@ async fn create_task(
     })?;
 
     tx.query(
-        "UPDATE tasks SET task_order = task_order + 1 WHERE wid = $1",
+        "UPDATE notes SET note_order = note_order + 1 WHERE wid = $1",
         &[&user.wid],
     )
     .await
     .map_err(|e| {
-        tracing::error!("Failed to update task order: {e}");
-        AppError::InternalServerError("Failed to update task order")
+        tracing::error!("Failed to update note order: {e}");
+        AppError::InternalServerError("Failed to update note order")
     })?;
 
-    let task_id = payload.id.unwrap_or_else(Uuid::new_v4);
+    let note_id = payload.id.unwrap_or_else(Uuid::new_v4);
     let row = tx
         .query_one(
-            "INSERT INTO tasks (id, wid, title) VALUES ($1, $2, $3) RETURNING *",
-            &[&task_id, &user.wid, &payload.title],
+            "INSERT INTO notes (id, wid, title) VALUES ($1, $2, $3) RETURNING *",
+            &[&note_id, &user.wid, &payload.title],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to create task: {e}");
-            AppError::InternalServerError("Failed to create task")
+            tracing::error!("Failed to create note: {e}");
+            AppError::InternalServerError("Failed to create note")
         })?;
 
     if let Some(project_id) = payload.project_id {
@@ -220,20 +220,20 @@ async fn create_task(
                 AppError::InternalServerError("Failed to get project lane ID")
             })?;
 
-        tx.execute("UPDATE project_tasks SET project_lane_order = project_lane_order + 1 WHERE project_lane_id = $1 AND wid = $2",
+        tx.execute("UPDATE project_notes SET project_lane_order = project_lane_order + 1 WHERE project_lane_id = $1 AND wid = $2",
             &[&project_lane_id, &user.wid]).await.map_err(|e| {
-                tracing::error!("Failed to update project task order: {e}");
-                AppError::InternalServerError("Failed to update project task order")
+                tracing::error!("Failed to update project note order: {e}");
+                AppError::InternalServerError("Failed to update project note order")
             })?;
 
         tx.execute(
-        "INSERT INTO project_tasks (wid, project_id, task_id, project_lane_id, project_lane_order, assigned_at, assigned_by) VALUES ($1, $2, $3, $4, 0, NOW(), $5)",
-        &[&user.wid, &project_id, &task_id, &project_lane_id, &user.id],
+        "INSERT INTO project_notes (wid, project_id, note_id, project_lane_id, project_lane_order, assigned_at, assigned_by) VALUES ($1, $2, $3, $4, 0, NOW(), $5)",
+        &[&user.wid, &project_id, &note_id, &project_lane_id, &user.id],
     )
     .await
     .map_err(|e| {
-        tracing::error!("Failed to create project_task relation: {e}");
-        AppError::InternalServerError("Failed to create project_task relation")
+        tracing::error!("Failed to create project_note relation: {e}");
+        AppError::InternalServerError("Failed to create project_note relation")
     })?;
     }
 
@@ -242,13 +242,13 @@ async fn create_task(
         AppError::InternalServerError("Failed to commit transaction")
     })?;
 
-    Ok(Json(TaskResponse {
-        id: task_id,
+    Ok(Json(NoteResponse {
+        id: note_id,
         wid: user.wid,
         title: row.get("title"),
         description: row.get("description"),
         description_json: row.get("description_json"),
-        task_order: 0,
+        note_order: 0,
         completed: row.get("completed"),
         priority: row.get("priority"),
         start_date: row.get("start_date"),
@@ -259,7 +259,7 @@ async fn create_task(
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
-pub struct TaskUpdateRequest {
+pub struct NoteUpdateRequest {
     pub title: Option<String>,
     pub description: Option<String>,
     pub description_json: Option<serde_json::Value>,
@@ -272,23 +272,23 @@ pub struct TaskUpdateRequest {
 #[utoipa::path(
     put,
     path = "/{id}",
-    tag = "Task",
-    description = "Update a task. Only owner, admin, projectManager, or assigned member can update.",
-    params(("id" = Uuid, Path, description = "Task short unique identifier")),
-    request_body = TaskUpdateRequest,
-    responses((status = 200, body = TaskResponse, description = "The updated task"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
+    tag = "Note",
+    description = "Update a note. Only owner, admin, projectManager, or assigned member can update.",
+    params(("id" = Uuid, Path, description = "Note short unique identifier")),
+    request_body = NoteUpdateRequest,
+    responses((status = 200, body = NoteResponse, description = "The updated note"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
 )]
-async fn update_task(
+async fn update_note(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-    Json(payload): Json<TaskUpdateRequest>,
-) -> Result<Json<TaskResponse>, AppError> {
+    Json(payload): Json<NoteUpdateRequest>,
+) -> Result<Json<NoteResponse>, AppError> {
     let db = state.db.get().await.unwrap();
     let roles = user.roles.get(&user.wid);
     let is_assigned: bool = db
         .query_opt(
-            "SELECT 1 FROM task_user_assignments WHERE task_id = $1 AND user_id = $2 AND wid = $3",
+            "SELECT 1 FROM note_user_assignments WHERE note_id = $1 AND user_id = $2 AND wid = $3",
             &[&id, &user.id, &user.wid],
         )
         .await
@@ -305,7 +305,7 @@ async fn update_task(
         Some(roles) if roles.iter().any(|r| r == "member") && is_assigned => {}
         _ => {
             return Err(AppError::Forbidden(
-                "Insufficient permissions to update task",
+                "Insufficient permissions to update note",
             ));
         }
     }
@@ -362,7 +362,7 @@ async fn update_task(
     let set_clause = sets.join(", ");
 
     let query = format!(
-        "UPDATE tasks SET {}, updated_at = NOW() WHERE id = ${} AND wid = ${} RETURNING *",
+        "UPDATE notes SET {}, updated_at = NOW() WHERE id = ${} AND wid = ${} RETURNING *",
         set_clause,
         idx,
         idx + 1
@@ -370,11 +370,11 @@ async fn update_task(
     params.push(&id);
     params.push(&user.wid);
     let row = db.query_one(&query, &params).await.map_err(|e| {
-        tracing::error!("Failed to update task: {e}");
-        AppError::InternalServerError("Failed to update task")
+        tracing::error!("Failed to update note: {e}");
+        AppError::InternalServerError("Failed to update note")
     })?;
 
-    Ok(Json(TaskResponse {
+    Ok(Json(NoteResponse {
         id,
         wid: user.wid,
         title: row.get("title"),
@@ -384,7 +384,7 @@ async fn update_task(
         priority: row.get("priority"),
         start_date: row.get("start_date"),
         end_date: row.get("end_date"),
-        task_order: row.get("task_order"),
+        note_order: row.get("note_order"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     }))
@@ -393,12 +393,12 @@ async fn update_task(
 #[utoipa::path(
     delete,
     path = "/{id}",
-    tag = "Task",
-    description = "Delete a task. Only owner, admin, or projectManager can delete.",
-    params(("id" = Uuid, Path, description = "Task short unique identifier")),
-    responses((status = 204, description = "Task deleted"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
+    tag = "Note",
+    description = "Delete a note. Only owner, admin, or projectManager can delete.",
+    params(("id" = Uuid, Path, description = "Note short unique identifier")),
+    responses((status = 204, description = "Note deleted"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
 )]
-async fn delete_task(
+async fn delete_note(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
@@ -412,7 +412,7 @@ async fn delete_task(
                 .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
         _ => {
             return Err(AppError::Forbidden(
-                "Insufficient permissions to delete task",
+                "Insufficient permissions to delete note",
             ));
         }
     }
@@ -421,83 +421,83 @@ async fn delete_task(
         AppError::InternalServerError("Failed to start transaction")
     })?;
 
-    let current_task = tx
+    let current_note = tx
         .query_opt(
-            "SELECT * FROM tasks WHERE id = $1 AND wid = $2",
+            "SELECT * FROM notes WHERE id = $1 AND wid = $2",
             &[&id, &user.wid],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to check task existence: {e}");
-            AppError::InternalServerError("Failed to check task existence")
+            tracing::error!("Failed to check note existence: {e}");
+            AppError::InternalServerError("Failed to check note existence")
         })?
-        .ok_or(AppError::NotFound("Task not found"))?;
+        .ok_or(AppError::NotFound("Note not found"))?;
 
     tx.execute(
-        "DELETE FROM task_user_assignments WHERE task_id = $1 AND wid = $2",
+        "DELETE FROM note_user_assignments WHERE note_id = $1 AND wid = $2",
         &[&id, &user.wid],
     )
     .await
     .ok();
     tx.execute(
-        "DELETE FROM task_label_relations WHERE task_id = $1 AND wid = $2",
+        "DELETE FROM note_label_relations WHERE note_id = $1 AND wid = $2",
         &[&id, &user.wid],
     )
     .await
     .ok();
     tx.execute(
-        "DELETE FROM task_task_relations WHERE (parent_task_id = $1 OR child_task_id = $1) AND wid = $2",
+        "DELETE FROM note_note_relations WHERE (parent_note_id = $1 OR child_note_id = $1) AND wid = $2",
         &[&id, &user.wid],
     )
     .await
     .ok();
     tx.execute(
-        "DELETE FROM project_tasks WHERE task_id = $1 AND wid = $2",
+        "DELETE FROM project_notes WHERE note_id = $1 AND wid = $2",
         &[&id, &user.wid],
     )
     .await
     .ok();
     tx.execute(
-        "DELETE FROM tasks WHERE id = $1 AND wid = $2",
+        "DELETE FROM notes WHERE id = $1 AND wid = $2",
         &[&id, &user.wid],
     )
     .await
     .map_err(|e| {
-        tracing::error!("Failed to delete task: {e}");
-        AppError::InternalServerError("Failed to delete task")
+        tracing::error!("Failed to delete note: {e}");
+        AppError::InternalServerError("Failed to delete note")
     })?;
 
-    let current_order = current_task.get_int("task_order").map_err(|e| {
-        tracing::error!("Failed to get task order: {e}");
-        AppError::InternalServerError("Failed to get task order")
+    let current_order = current_note.get_int("note_order").map_err(|e| {
+        tracing::error!("Failed to get note order: {e}");
+        AppError::InternalServerError("Failed to get note order")
     })?;
 
     tx.query(
-        "UPDATE tasks SET task_order = task_order - 1 WHERE wid = $1 AND task_order > $2",
+        "UPDATE notes SET note_order = note_order - 1 WHERE wid = $1 AND note_order > $2",
         &[&user.wid, &current_order],
     )
     .await
     .map_err(|e| {
-        tracing::error!("Failed to update task order: {e}");
-        AppError::InternalServerError("Failed to update task order")
+        tracing::error!("Failed to update note order: {e}");
+        AppError::InternalServerError("Failed to update note order")
     })?;
 
-    if let Some(project_id) = current_task.optional_int("project_id").map_err(|e| {
+    if let Some(project_id) = current_note.optional_int("project_id").map_err(|e| {
         tracing::error!("Failed to get project ID: {e}");
         AppError::InternalServerError("Failed to get project ID")
     })? {
-        let project_lane_order = current_task.get_int("project_lane_order").map_err(|e| {
+        let project_lane_order = current_note.get_int("project_lane_order").map_err(|e| {
             tracing::error!("Failed to get project lane order: {e}");
             AppError::InternalServerError("Failed to get project lane order")
         })?;
         tx.query(
-            "UPDATE project_tasks SET project_lane_order = project_lane_order - 1 WHERE project_id = $1 AND wid = $2 AND project_lane_order > $3",
+            "UPDATE project_notes SET project_lane_order = project_lane_order - 1 WHERE project_id = $1 AND wid = $2 AND project_lane_order > $3",
             &[&project_id, &user.wid, &project_lane_order],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to update project task order: {e}");
-            AppError::InternalServerError("Failed to update project task order")
+            tracing::error!("Failed to update project note order: {e}");
+            AppError::InternalServerError("Failed to update project note order")
         })?;
     }
 
@@ -509,24 +509,24 @@ async fn delete_task(
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
-pub struct AssignTaskRequest {
+pub struct AssignNoteRequest {
     pub user_id: Uuid,
 }
 
 #[utoipa::path(
     post,
     path = "/{id}/assign",
-    tag = "Task",
-    description = "Assign a user to a task. Only owner, admin, or projectManager can assign.",
-    params(("id" = Uuid, Path, description = "Task unique identifier")),
-    request_body = AssignTaskRequest,
-    responses((status = 200, description = "User assigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or user not found"))
+    tag = "Note",
+    description = "Assign a user to a note. Only owner, admin, or projectManager can assign.",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
+    request_body = AssignNoteRequest,
+    responses((status = 200, description = "User assigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or user not found"))
 )]
-async fn assign_task(
+async fn assign_note(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-    Json(payload): Json<AssignTaskRequest>,
+    Json(payload): Json<AssignNoteRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
 
@@ -538,7 +538,7 @@ async fn assign_task(
                 .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
         _ => {
             return Err(AppError::Forbidden(
-                "Insufficient permissions to assign task",
+                "Insufficient permissions to assign note",
             ));
         }
     }
@@ -557,7 +557,7 @@ async fn assign_task(
         return Err(AppError::NotFound("User not found"));
     }
     db.execute(
-        "INSERT INTO task_user_assignments (task_id, user_id, wid, assigned_at, assigned_by) VALUES ($1, $2, $3, NOW(), $4) ON CONFLICT (task_id, user_id, wid) DO NOTHING",
+        "INSERT INTO note_user_assignments (note_id, user_id, wid, assigned_at, assigned_by) VALUES ($1, $2, $3, NOW(), $4) ON CONFLICT (note_id, user_id, wid) DO NOTHING",
         &[&id, &payload.user_id, &user.wid, &user.id],
     )
     .await
@@ -571,17 +571,17 @@ async fn assign_task(
 #[utoipa::path(
     post,
     path = "/{id}/unassign",
-    tag = "Task",
-    description = "Unassign a user from a task. Only owner, admin, or projectManager can unassign.",
-    params(("id" = Uuid, Path, description = "Task unique identifier")),
-    request_body = AssignTaskRequest,
-    responses((status = 200, description = "User unassigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or user not found"))
+    tag = "Note",
+    description = "Unassign a user from a note. Only owner, admin, or projectManager can unassign.",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
+    request_body = AssignNoteRequest,
+    responses((status = 200, description = "User unassigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or user not found"))
 )]
-async fn unassign_task(
+async fn unassign_note(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-    Json(payload): Json<AssignTaskRequest>,
+    Json(payload): Json<AssignNoteRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
     let roles = user.roles.get(&user.wid);
@@ -592,12 +592,12 @@ async fn unassign_task(
                 .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
         _ => {
             return Err(AppError::Forbidden(
-                "Insufficient permissions to unassign task",
+                "Insufficient permissions to unassign note",
             ));
         }
     }
     db.execute(
-        "DELETE FROM task_user_assignments WHERE task_id = $1 AND user_id = $2 AND wid = $3",
+        "DELETE FROM note_user_assignments WHERE note_id = $1 AND user_id = $2 AND wid = $3",
         &[&id, &payload.user_id, &user.wid],
     )
     .await
@@ -616,11 +616,11 @@ pub struct LabelRequest {
 #[utoipa::path(
     post,
     path = "/{id}/add_label",
-    tag = "Task",
-    description = "Add a label to a task. Only owner, admin, or projectManager can add.",
-    params(("id" = Uuid, Path, description = "Task unique identifier")),
+    tag = "Note",
+    description = "Add a label to a note. Only owner, admin, or projectManager can add.",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = LabelRequest,
-    responses((status = 200, description = "Label added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or label not found"))
+    responses((status = 200, description = "Label added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or label not found"))
 )]
 async fn add_label(
     Extension(user): Extension<SessionUser>,
@@ -655,7 +655,7 @@ async fn add_label(
         ));
     }
     db.execute(
-        "INSERT INTO task_label_relations (task_id, label_id, wid) VALUES ($1, $2, $3) ON CONFLICT (task_id, label_id, wid) DO NOTHING",
+        "INSERT INTO note_label_relations (note_id, label_id, wid) VALUES ($1, $2, $3) ON CONFLICT (note_id, label_id, wid) DO NOTHING",
         &[&id, &payload.label_id, &user.wid],
     )
     .await
@@ -669,11 +669,11 @@ async fn add_label(
 #[utoipa::path(
     post,
     path = "/{id}/remove_label",
-    tag = "Task",
-    description = "Remove a label from a task. Only owner, admin, or projectManager can remove.",
-    params(("id" = Uuid, Path, description = "Task unique identifier")),
+    tag = "Note",
+    description = "Remove a label from a note. Only owner, admin, or projectManager can remove.",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = LabelRequest,
-    responses((status = 200, description = "Label removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task or label not found"))
+    responses((status = 200, description = "Label removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or label not found"))
 )]
 async fn remove_label(
     Extension(user): Extension<SessionUser>,
@@ -696,7 +696,7 @@ async fn remove_label(
         }
     }
     db.execute(
-        "DELETE FROM task_label_relations WHERE task_id = $1 AND label_id = $2 AND wid = $3",
+        "DELETE FROM note_label_relations WHERE note_id = $1 AND label_id = $2 AND wid = $3",
         &[&id, &payload.label_id, &user.wid],
     )
     .await
@@ -709,17 +709,17 @@ async fn remove_label(
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct RelationRequest {
-    pub related_task_id: Uuid,
+    pub related_note_id: Uuid,
 }
 
 #[utoipa::path(
     post,
     path = "/{id}/add_relation",
-    tag = "Task",
-    description = "Add a subtask relation. Only owner, admin, or projectManager can add.",
-    params(("id" = Uuid, Path, description = "Task unique identifier")),
+    tag = "Note",
+    description = "Add a subnote relation. Only owner, admin, or projectManager can add.",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = RelationRequest,
-    responses((status = 200, description = "Relation added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
+    responses((status = 200, description = "Relation added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
 )]
 async fn add_relation(
     Extension(user): Extension<SessionUser>,
@@ -742,8 +742,8 @@ async fn add_relation(
         }
     }
     db.execute(
-        "INSERT INTO task_task_relations (parent_task_id, child_task_id, wid) VALUES ($1, $2, $3) ON CONFLICT (parent_task_id, child_task_id, wid) DO NOTHING",
-        &[&id, &payload.related_task_id, &user.wid],
+        "INSERT INTO note_note_relations (parent_note_id, child_note_id, wid) VALUES ($1, $2, $3) ON CONFLICT (parent_note_id, child_note_id, wid) DO NOTHING",
+        &[&id, &payload.related_note_id, &user.wid],
     )
     .await
     .map_err(|e| {
@@ -756,11 +756,11 @@ async fn add_relation(
 #[utoipa::path(
     post,
     path = "/{id}/remove_relation",
-    tag = "Task",
-    description = "Remove a subtask relation. Only owner, admin, or projectManager can remove.",
-    params(("id" = Uuid, Path, description = "Task unique identifier")),
+    tag = "Note",
+    description = "Remove a subnote relation. Only owner, admin, or projectManager can remove.",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = RelationRequest,
-    responses((status = 200, description = "Relation removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task not found"))
+    responses((status = 200, description = "Relation removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
 )]
 async fn remove_relation(
     Extension(user): Extension<SessionUser>,
@@ -783,8 +783,8 @@ async fn remove_relation(
         }
     }
     db.execute(
-        "DELETE FROM task_task_relations WHERE parent_task_id = $1 AND child_task_id = $2 AND wid = $3",
-        &[&id, &payload.related_task_id, &user.wid],
+        "DELETE FROM note_note_relations WHERE parent_note_id = $1 AND child_note_id = $2 AND wid = $3",
+        &[&id, &payload.related_note_id, &user.wid],
     )
     .await
     .map_err(|e| {
@@ -794,36 +794,36 @@ async fn remove_relation(
     Ok(axum::http::StatusCode::OK)
 }
 
-async fn ensure_task_order(
+async fn ensure_note_order(
     wid: &Uuid,
     tx: &tokio_postgres::Transaction<'_>,
 ) -> Result<(), AppError> {
     let rows = tx
         .query(
-            "SELECT id, task_order FROM tasks WHERE wid = $1 ORDER BY task_order ASC",
+            "SELECT id, note_order FROM notes WHERE wid = $1 ORDER BY note_order ASC",
             &[wid],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to ensure task order: {e}");
-            AppError::InternalServerError("Failed to ensure task order")
+            tracing::error!("Failed to ensure note order: {e}");
+            AppError::InternalServerError("Failed to ensure note order")
         })?;
 
     for (index, row) in rows.iter().enumerate() {
         let id: Uuid = row.get("id");
-        let current_order = row.get_int("task_order").map_err(|e| {
-            tracing::error!("Failed to get task order: {e}");
-            AppError::InternalServerError("Failed to get task order")
+        let current_order = row.get_int("note_order").map_err(|e| {
+            tracing::error!("Failed to get note order: {e}");
+            AppError::InternalServerError("Failed to get note order")
         })?;
         if current_order != index as i32 {
             tx.execute(
-                "UPDATE tasks SET task_order = $1 WHERE id = $2 AND wid = $3",
+                "UPDATE notes SET note_order = $1 WHERE id = $2 AND wid = $3",
                 &[&(index as i32), &id, wid],
             )
             .await
             .map_err(|e| {
-                tracing::error!("Failed to update task order: {e}");
-                AppError::InternalServerError("Failed to update task order")
+                tracing::error!("Failed to update note order: {e}");
+                AppError::InternalServerError("Failed to update note order")
             })?;
         }
     }
@@ -831,7 +831,7 @@ async fn ensure_task_order(
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
-pub struct MoveTaskRequest {
+pub struct MoveNoteRequest {
     pub to_index: i32,
     pub from_index: i32,
 }
@@ -839,17 +839,17 @@ pub struct MoveTaskRequest {
 #[utoipa::path(
     post,
     path = "/{id}/move",
-    tag = "Task",
-    description = "Change task order",
-    params(("id" = Uuid, Path, description = "Task unique identifier")),
-    request_body = MoveTaskRequest,
-    responses((status = 200, description = "Task moved"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Task, project, or lane not found"))
+    tag = "Note",
+    description = "Change note order",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
+    request_body = MoveNoteRequest,
+    responses((status = 200, description = "Note moved"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note, project, or lane not found"))
 )]
-async fn move_task(
+async fn move_note(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-    Json(payload): Json<MoveTaskRequest>,
+    Json(payload): Json<MoveNoteRequest>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let mut db = state.db.get().await.unwrap();
 
@@ -858,20 +858,20 @@ async fn move_task(
         AppError::InternalServerError("Failed to start transaction")
     })?;
 
-    let current_task = tx
+    let current_note = tx
         .query_one(
-            "SELECT * FROM tasks WHERE id = $1 AND wid = $2",
+            "SELECT * FROM notes WHERE id = $1 AND wid = $2",
             &[&id, &user.wid],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to check task existence: {e}");
-            AppError::NotFound("Task not found")
+            tracing::error!("Failed to check note existence: {e}");
+            AppError::NotFound("Note not found")
         })?;
 
-    let current_order = current_task.get_int("task_order").map_err(|e| {
-        tracing::error!("Failed to get task order: {e}");
-        AppError::InternalServerError("Failed to get task order")
+    let current_order = current_note.get_int("note_order").map_err(|e| {
+        tracing::error!("Failed to get note order: {e}");
+        AppError::InternalServerError("Failed to get note order")
     })?;
     let new_order = payload.to_index;
 
@@ -879,41 +879,41 @@ async fn move_task(
         return Ok(axum::http::StatusCode::OK);
     }
     if new_order < 0 {
-        return Err(AppError::BadRequest("Invalid task order index"));
+        return Err(AppError::BadRequest("Invalid note order index"));
     }
     if new_order > current_order {
         tx.query(
-            "UPDATE tasks SET task_order = task_order - 1 WHERE wid = $1 AND task_order > $2 AND task_order <= $3",
+            "UPDATE notes SET note_order = note_order - 1 WHERE wid = $1 AND note_order > $2 AND note_order <= $3",
             &[&user.wid, &current_order, &new_order],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to update task order: {e}");
-            AppError::InternalServerError("Failed to update task order")
+            tracing::error!("Failed to update note order: {e}");
+            AppError::InternalServerError("Failed to update note order")
         })?;
     } else {
         tx.query(
-            "UPDATE tasks SET task_order = task_order + 1 WHERE wid = $1 AND task_order < $2 AND task_order >= $3",
+            "UPDATE notes SET note_order = note_order + 1 WHERE wid = $1 AND note_order < $2 AND note_order >= $3",
             &[&user.wid, &current_order, &new_order],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to update task order: {e}");
-            AppError::InternalServerError("Failed to update task order")
+            tracing::error!("Failed to update note order: {e}");
+            AppError::InternalServerError("Failed to update note order")
         })?;
     }
 
     tx.execute(
-        "UPDATE tasks SET task_order = $1 WHERE id = $2 AND wid = $3",
+        "UPDATE notes SET note_order = $1 WHERE id = $2 AND wid = $3",
         &[&new_order, &id, &user.wid],
     )
     .await
     .map_err(|e| {
-        tracing::error!("Failed to move task: {e}");
-        AppError::InternalServerError("Failed to move task")
+        tracing::error!("Failed to move note: {e}");
+        AppError::InternalServerError("Failed to move note")
     })?;
 
-    ensure_task_order(&user.wid, &tx).await?;
+    ensure_note_order(&user.wid, &tx).await?;
 
     tx.commit().await.map_err(|e| {
         tracing::error!("Failed to commit transaction: {e}");
@@ -926,36 +926,36 @@ async fn move_task(
 #[utoipa::path(
     get,
     path = "/{id}/media",
-    tag = "Task",
-    params(("id" = Uuid, Path, description = "Task ID")),
-    description = "List all media attachments for a task.",
-    responses((status = 200, body = [TaskMediaResponse], description = "List of media attachments"))
+    tag = "Note",
+    params(("id" = Uuid, Path, description = "Note ID")),
+    description = "List all media attachments for a note.",
+    responses((status = 200, body = [NoteMediaResponse], description = "List of media attachments"))
 )]
-async fn list_task_media(
+async fn list_note_media(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    Path(task_id): Path<Uuid>,
-) -> Result<Json<Vec<TaskMediaResponse>>, AppError> {
+    Path(note_id): Path<Uuid>,
+) -> Result<Json<Vec<NoteMediaResponse>>, AppError> {
     let db = state.db.get().await.unwrap();
 
-    // Verify task exists and user has access
-    let _task = db
+    // Verify note exists and user has access
+    let _note = db
         .query_one(
-            "SELECT id FROM tasks WHERE id = $1 AND wid = $2",
-            &[&task_id, &user.wid],
+            "SELECT id FROM notes WHERE id = $1 AND wid = $2",
+            &[&note_id, &user.wid],
         )
         .await
-        .map_err(|_| AppError::NotFound("Task not found"))?;
+        .map_err(|_| AppError::NotFound("Note not found"))?;
 
     let rows = db
         .query(
-            "SELECT * FROM task_media WHERE task_id = $1 AND wid = $2 ORDER BY created_at ASC",
-            &[&task_id, &user.wid],
+            "SELECT * FROM note_media WHERE note_id = $1 AND wid = $2 ORDER BY created_at ASC",
+            &[&note_id, &user.wid],
         )
         .await
         .map_err(|e| {
-            tracing::error!("Failed to list task media: {e}");
-            AppError::InternalServerError("Failed to list task media")
+            tracing::error!("Failed to list note media: {e}");
+            AppError::InternalServerError("Failed to list note media")
         })?;
 
     let mut media = Vec::with_capacity(rows.len());
@@ -974,9 +974,9 @@ async fn list_task_media(
             None => None,
         };
 
-        media.push(TaskMediaResponse {
+        media.push(NoteMediaResponse {
             id: row.get("id"),
-            task_id: row.get("task_id"),
+            note_id: row.get("note_id"),
             file_name: row.get("file_name"),
             file_url,
             status: row.get("status"),
@@ -996,29 +996,29 @@ async fn list_task_media(
 #[utoipa::path(
     delete,
     path = "/{id}/media/{media_id}",
-    tag = "Task",
+    tag = "Note",
     params(
-        ("id" = Uuid, Path, description = "Task ID"),
+        ("id" = Uuid, Path, description = "Note ID"),
         ("media_id" = Uuid, Path, description = "Media ID")
     ),
-    description = "Delete a media attachment from a task.",
+    description = "Delete a media attachment from a note.",
     responses(
         (status = 204, description = "Media deleted successfully"),
-        (status = 404, description = "Task or media not found")
+        (status = 404, description = "Note or media not found")
     )
 )]
-async fn delete_task_media(
+async fn delete_note_media(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    Path((task_id, media_id)): Path<(Uuid, Uuid)>,
+    Path((note_id, media_id)): Path<(Uuid, Uuid)>,
 ) -> Result<axum::http::StatusCode, AppError> {
     let db = state.db.get().await.unwrap();
 
     // Get media record and verify access
     let media_row = db
         .query_one(
-            "SELECT file_path FROM task_media WHERE id = $1 AND task_id = $2 AND wid = $3",
-            &[&media_id, &task_id, &user.wid],
+            "SELECT file_path FROM note_media WHERE id = $1 AND note_id = $2 AND wid = $3",
+            &[&media_id, &note_id, &user.wid],
         )
         .await
         .map_err(|_| AppError::NotFound("Media not found"))?;
@@ -1033,8 +1033,8 @@ async fn delete_task_media(
 
     // Delete from database
     db.execute(
-        "DELETE FROM task_media WHERE id = $1 AND task_id = $2 AND wid = $3",
-        &[&media_id, &task_id, &user.wid],
+        "DELETE FROM note_media WHERE id = $1 AND note_id = $2 AND wid = $3",
+        &[&media_id, &note_id, &user.wid],
     )
     .await
     .map_err(|e| {
@@ -1055,31 +1055,31 @@ pub struct GenerateSignedUploadRequest {
 #[utoipa::path(
     post,
     path = "/{id}/media/signed-upload",
-    tag = "Task",
-    params(("id" = Uuid, Path, description = "Task ID")),
-    description = "Generate a signed URL for uploading media to a task.",
+    tag = "Note",
+    params(("id" = Uuid, Path, description = "Note ID")),
+    description = "Generate a signed URL for uploading media to a note.",
     request_body = GenerateSignedUploadRequest,
     responses(
         (status = 200, body = SignedUploadUrlResponse, description = "Signed upload URL generated"),
-        (status = 404, description = "Task not found")
+        (status = 404, description = "Note not found")
     )
 )]
 async fn generate_signed_upload_url(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-    Path(task_id): Path<Uuid>,
+    Path(note_id): Path<Uuid>,
     Json(payload): Json<GenerateSignedUploadRequest>,
 ) -> Result<Json<SignedUploadUrlResponse>, AppError> {
     let db = state.db.get().await.unwrap();
 
-    // Verify task exists and user has access
-    let _task = db
+    // Verify note exists and user has access
+    let _note = db
         .query_one(
-            "SELECT id FROM tasks WHERE id = $1 AND wid = $2",
-            &[&task_id, &user.wid],
+            "SELECT id FROM notes WHERE id = $1 AND wid = $2",
+            &[&note_id, &user.wid],
         )
         .await
-        .map_err(|_| AppError::NotFound("Task not found"))?;
+        .map_err(|_| AppError::NotFound("Note not found"))?;
 
     // Generate unique filename to avoid conflicts
     let unique_id = Uuid::new_v4();
@@ -1089,8 +1089,8 @@ async fn generate_signed_upload_url(
     let unique_filename = format!("{unique_id}_{normalised_file_name}");
     let file_key = std::path::Path::new("workspaces")
         .join(user.wid.to_string())
-        .join("tasks")
-        .join(task_id.to_string())
+        .join("notes")
+        .join(note_id.to_string())
         .join(unique_filename);
 
     // Determine file type and mime type
@@ -1104,11 +1104,11 @@ async fn generate_signed_upload_url(
     // Save media record to database
     let row = db
         .query_one(
-            "INSERT INTO task_media (task_id, wid, file_name, file_path, file_type, mime_type, file_size)
+            "INSERT INTO note_media (note_id, wid, file_name, file_path, file_type, mime_type, file_size)
              VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING *",
             &[
-                &task_id,
+                &note_id,
                 &user.wid,
                 &payload.file_name,
                 &file_key.to_string_lossy().to_string(),

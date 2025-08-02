@@ -143,7 +143,7 @@ async fn update_media_thumbnail(
     })?;
 
     db.execute(
-        "UPDATE task_media SET thumbnail_path = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+        "UPDATE note_media SET thumbnail_path = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
         &[&thumbnail_path.to_str(), &media_id],
     )
     .await
@@ -166,7 +166,7 @@ async fn update_media_blurhash(
     })?;
 
     db.execute(
-        "UPDATE task_media SET blurhash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+        "UPDATE note_media SET blurhash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
         &[&blurhash, &media_id],
     )
     .await
