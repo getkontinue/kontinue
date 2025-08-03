@@ -1,13 +1,16 @@
 import { useCallback } from "react"
-import { StyleSheet, View } from "react-native"
+import { Platform, StyleSheet, View } from "react-native"
 
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs"
 import { useHeaderHeight } from "@react-navigation/elements"
+import { router, useGlobalSearchParams } from "expo-router"
 import Animated, { useAnimatedRef } from "react-native-reanimated"
 import Sortable, { type SortableGridRenderItem } from "react-native-sortables"
 
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
 import { NoteItem } from "@/components/NoteItem"
+import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
 import { constants, useTheme } from "@/theme"
 import { arrayMove } from "@/util/array"
 import { select } from "@/util/display"
@@ -18,10 +21,9 @@ function CustomDropIndicator() {
   return (
     <View
       style={{
-        backgroundColor: theme.grayScaleAlpha[3],
+        backgroundColor: theme.accentScale[3],
         width: "100%",
         height: "100%",
-        borderRadius: constants.spacing[1],
       }}
     />
   )
@@ -30,6 +32,11 @@ function CustomDropIndicator() {
 export default function HomeScreen() {
   const scrollableRef = useAnimatedRef<Animated.ScrollView>()
   const headerHeight = useHeaderHeight()
+  const tabBarHeight = select({
+    desktop: () => 0,
+    // biome-ignore lint/correctness/useHookAtTopLevel: Will always be used
+    mobile: () => useBottomTabBarHeight(),
+  })
   const noteQuery = $api.useQuery("get", "/notes")
   const noteOptions = $api.queryOptions("get", "/notes")
 
@@ -50,18 +57,13 @@ export default function HomeScreen() {
 
   const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(({ item, index }) => {
     return (
-      <>
-        {index > 0 ? (
-          <View
-            style={{
-              height: StyleSheet.hairlineWidth,
-              backgroundColor: "#E5E5E7",
-              marginHorizontal: constants.spacing[2],
-            }}
-          />
-        ) : null}
+      <Sortable.Touchable
+        onTap={() => {
+          router.push(`/notes/${item.id}`)
+        }}
+      >
         <NoteItem key={item.id} note={item} />
-      </>
+      </Sortable.Touchable>
     )
   }, [])
 
@@ -72,11 +74,20 @@ export default function HomeScreen() {
           ref={scrollableRef}
           contentContainerStyle={{
             paddingTop: select({
-              mobile: headerHeight,
-              desktop: 0,
+              mobile: headerHeight + 0.5,
+              desktop: 0.5,
             }),
+            paddingBottom: select({
+              mobile: tabBarHeight() + constants.spacing[3],
+              desktop: constants.spacing[3],
+            }),
+            // paddingHorizontal: constants.spacing[3],
           }}
-          scrollIndicatorInsets={{ top: headerHeight }}
+          scrollIndicatorInsets={{
+            top: headerHeight + constants.spacing[3] - 70,
+            right: 2,
+            bottom: tabBarHeight() + constants.spacing[3] - TopTabsHeight,
+          }}
         >
           <Sortable.Grid
             columns={1}
@@ -93,7 +104,7 @@ export default function HomeScreen() {
               })
             }}
             dropAnimationDuration={250}
-            rowGap={constants.spacing[2]}
+            rowGap={1}
             dragActivationDelay={125}
             DropIndicatorComponent={CustomDropIndicator}
             showDropIndicator
@@ -112,7 +123,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: constants.spacing[4],
   },
 
   noteContainer: {

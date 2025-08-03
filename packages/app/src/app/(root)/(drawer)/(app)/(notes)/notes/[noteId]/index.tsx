@@ -1,5 +1,6 @@
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
+import { useHeaderHeight } from "@react-navigation/elements"
 import { useLocalSearchParams } from "expo-router"
 
 import { $api, queryClient } from "@/api"
@@ -7,12 +8,17 @@ import type { components } from "@/api/openapi"
 import { RichText } from "@/components/RichText/RichText"
 import { KText } from "@/components/ui"
 import { useDebounceFields } from "@/hooks/useDebounce"
+import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
+import { constants } from "@/theme"
 import { updateItemInList } from "@/util/array"
+import { select } from "@/util/display"
 
 type Note = components["schemas"]["NoteResponse"]
 type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 export default function NoteScreen() {
+  const headerHeight = useHeaderHeight()
+
   const { noteId } = useLocalSearchParams<{ noteId: string }>()
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
@@ -160,17 +166,16 @@ export default function NoteScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 70}
       >
-        <ScrollView style={styles.container} contentContainerStyle={{ flex: 1 }}>
-          {/* <View style={styles.titleContainer}>
-            <KEditableText
-              defaultValue={currentTitle}
-              onChangeText={(text) => updateField("title", text)}
-              placeholder="Note title"
-              style={styles.titleWrapper}
-              textStyle={styles.titleText}
-            />
-          </View> */}
-
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={{
+            flex: 1,
+            paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
+          }}
+          scrollIndicatorInsets={{
+            top: TopTabsHeight,
+          }}
+        >
           <View style={styles.descriptionContainer}>
             <RichText
               text={note.data?.content ?? ""}
@@ -189,7 +194,8 @@ export default function NoteScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 8,
+    paddingVertical: constants.spacing[1],
+    paddingHorizontal: constants.spacing[2],
   },
   descriptionContainer: {
     flex: 1,

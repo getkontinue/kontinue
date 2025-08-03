@@ -40,7 +40,6 @@ export function KModal({ children, style, loading }: KModalProps) {
           entering={SlideInDown}
           exiting={SlideOutDown}
           style={{
-            backgroundColor: "white",
             borderRadius: constants.radii[5],
             minWidth: width * 0.5,
           }}

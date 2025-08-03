@@ -8,13 +8,14 @@ export default function DrawerLayout() {
   return (
     <Drawer
       screenOptions={{
-        headerShown: false,
+        headerShown: true,
         drawerType: "slide",
       }}
     >
       <Drawer.Screen
         name="(app)"
         options={{
+          headerShown: false,
           drawerLabel: "Home",
           title: "overview",
         }}

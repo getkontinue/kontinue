@@ -55,14 +55,14 @@ const getVariants = (variant: Variant, theme: Theme): InputVariant => {
       return {
         view: {
           default: {
-            backgroundColor: theme.accentScaleAlpha[3],
+            backgroundColor: theme.accentScaleAlpha[1],
             borderColor: "transparent",
           },
           focused: {
-            backgroundColor: theme.accentScaleAlpha[4],
+            backgroundColor: theme.accentScaleAlpha[1],
           },
           disabled: {
-            backgroundColor: theme.grayScaleAlpha[2],
+            backgroundColor: theme.grayScaleAlpha[1],
           },
         },
         text: {

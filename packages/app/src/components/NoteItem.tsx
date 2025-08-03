@@ -1,11 +1,13 @@
 import { StyleSheet, View } from "react-native"
 
-import { Link } from "expo-router"
+import { useGlobalSearchParams } from "expo-router"
+import Animated from "react-native-reanimated"
+import Sortable from "react-native-sortables"
 
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
 import { KCheckbox, KText } from "@/components/ui"
-import { constants } from "@/theme"
+import { constants, useTheme } from "@/theme"
 import { mapItemIntoList, updateItemInList } from "@/util/array"
 
 type NoteItemProps = {
@@ -13,6 +15,10 @@ type NoteItemProps = {
 }
 
 export const NoteItem = ({ note }: NoteItemProps) => {
+  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
+
+  const theme = useTheme()
+
   const updateNoteMutation = $api.useMutation("put", `/notes/{id}`, {
     onMutate: (payload) => {
       const noteOptions = $api.queryOptions("get", "/notes")
@@ -24,9 +30,20 @@ export const NoteItem = ({ note }: NoteItemProps) => {
     },
   })
 
+  const description = note.content.split("\n").slice(1).join(" ").trim()
+
   return (
-    <Link href={`/notes/${note.id}`}>
-      <View style={styles.note}>
+    <Animated.View
+      style={[
+        styles.note,
+        {
+          backgroundColor: noteId === note.id ? theme.grayScale[2] : theme.grayScale[0],
+          transitionProperty: ["backgroundColor"],
+          transitionDuration: 1000,
+        },
+      ]}
+    >
+      <Sortable.Touchable onTap={() => {}}>
         <KCheckbox
           checked={note.completed}
           onChange={(checked) =>
@@ -36,17 +53,28 @@ export const NoteItem = ({ note }: NoteItemProps) => {
             })
           }
         />
-        <KText>{note.title}</KText>
+      </Sortable.Touchable>
+      <View style={{ flex: 1, paddingRight: constants.spacing[2] }}>
+        {note.title ? (
+          <KText style={{ fontWeight: 500 }}>{note.title}</KText>
+        ) : (
+          <KText style={{ fontStyle: "italic", color: theme.grayScale[8] }}>Empty note</KText>
+        )}
+        <KText style={{ color: theme.grayScale[8] }} numberOfLines={2}>
+          {description}
+        </KText>
       </View>
-    </Link>
+    </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
   note: {
+    width: "100%",
     flexDirection: "row",
-    alignItems: "center",
     gap: 8,
-    padding: constants.spacing[2],
+    minHeight: 60,
+    paddingVertical: constants.spacing[2],
+    paddingHorizontal: constants.spacing[2],
   },
 })

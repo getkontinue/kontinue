@@ -1,0 +1,26 @@
+diff --git a/Users/bjoern/code/kontinue/src/kontinue/node_modules/react-native-tab-view/.bun-tag-84e5a600ec32327e b/.bun-tag-84e5a600ec32327e
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/lib/module/TabBar.js b/lib/module/TabBar.js
+index 743bd31307598ab16de09072b2466971d88cdfb7..ec8ba4c9198b017118d1766894a853393e241edb 100644
+--- a/lib/module/TabBar.js
++++ b/lib/module/TabBar.js
+@@ -192,7 +192,8 @@ export function TabBar({
+   layout: propLayout,
+   testID,
+   android_ripple,
+-  options
++  options,
++  tabBarBackground = null
+ }) {
+   const [layout, setLayout] = React.useState(propLayout ?? {
+     width: 0,
+@@ -379,7 +380,7 @@ export function TabBar({
+   return /*#__PURE__*/_jsxs(Animated.View, {
+     onLayout: handleLayout,
+     style: [styles.tabBar, style],
+-    children: [/*#__PURE__*/_jsx(Animated.View, {
++    children: [tabBarBackground, /*#__PURE__*/_jsx(Animated.View, {
+       pointerEvents: "none",
+       style: [styles.indicatorContainer, scrollEnabled ? {
+         transform: [{

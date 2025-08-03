@@ -1,6 +1,15 @@
 .tiptap {
   width: 100%;
   height: 100%;
+
+  font:
+    14px -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
 }
 
 .tiptap:focus,

@@ -12,10 +12,13 @@ import {
 } from "./shared"
 
 import "./editor.css"
+import { useColorScheme } from "react-native"
 
 const extensions = [StarterKit]
 
 export function Editor({ editorContent, setEditorContent, editorState, setEditorState, ref }: RichTextEditorProps) {
+  const colorScheme = useColorScheme()
+
   const editor = useEditor({
     extensions,
     content: editorContent.json,
@@ -57,7 +60,7 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
       editor={editor}
       style={{
         flex: 1,
-        overflow: "auto",
+        color: colorScheme === "dark" ? "#fff" : "#000",
       }}
     />
   )

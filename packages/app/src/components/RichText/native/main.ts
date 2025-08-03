@@ -1,4 +1,5 @@
 import { Editor } from "@tiptap/core"
+import Image from "@tiptap/extension-image"
 import { StarterKit } from "@tiptap/starter-kit"
 
 import {
@@ -10,7 +11,7 @@ import {
   getEditorState,
 } from "../shared"
 
-export type WebViewMessage =
+export type OutgoingMessage =
   | {
       kind: "editorStateUpdate"
       payload: EditorState
@@ -22,19 +23,36 @@ export type WebViewMessage =
   | { kind: "editorInitialised" }
   | { kind: "error"; payload: string }
 
-export type NativeMessage =
+export type IncomingMessage =
   | { kind: "action"; payload: EditorAction }
   | { kind: "editor"; payload: "focus" | "blur" }
+  | { kind: "style"; payload: Record<string, string> }
   | { kind: "initialContent"; payload: Record<string, any> }
 
-function sendMessageFromWebView(params: WebViewMessage) {
+function sendMessageFromWebView(params: OutgoingMessage) {
   ;(window as any).ReactNativeWebView?.postMessage?.(JSON.stringify(params))
+}
+
+const styleElement = document.getElementById("editor-styles")
+
+function updateStyles(styles: Record<string, string>) {
+  if (!styleElement) {
+    console.warn("Style element not found")
+    return
+  }
+
+  const css = Object.entries(styles)
+    .map(([key, value]) => `${key}: ${value};`)
+    .join("\n")
+
+  styleElement.innerHTML = `body { ${css} }`
 }
 
 try {
   const editor = new Editor({
     element: document.getElementById("editor")!,
-    extensions: [StarterKit],
+    extensions: [StarterKit, Image],
+    content: (window as any).initialContent || "",
     onCreate: () => {
       sendMessageFromWebView({ kind: "editorInitialised" })
     },
@@ -52,26 +70,26 @@ try {
     },
   })
 
-  sendMessageFromWebView({ kind: "editorInitialised" })
   const editorActions = getEditorActions(editor)
 
   function handleMessageEvent(event: MessageEvent | Event) {
     const message: { data: string } = event as { data: string }
-    const nativeMessage: NativeMessage = JSON.parse(message.data)
+    const nativeMessage: IncomingMessage = JSON.parse(message.data)
     if (nativeMessage.kind === "action") {
       const fn = editorActions[nativeMessage.payload]
       fn()
     }
     if (nativeMessage.kind === "initialContent") {
       editor.commands.setContent(nativeMessage.payload)
-    }
-    if (nativeMessage.kind === "editor") {
+    } else if (nativeMessage.kind === "editor") {
       if (nativeMessage.payload === "focus") {
         editor.commands.focus()
       }
       if (nativeMessage.payload === "blur") {
         editor.commands.blur()
       }
+    } else if (nativeMessage.kind === "style") {
+      updateStyles(nativeMessage.payload)
     }
   }
 

@@ -3,6 +3,7 @@ import { Children, cloneElement, type ReactElement } from "react"
 import { Image, type ImageStyle } from "expo-image"
 import type { LucideIcon } from "lucide-react-native"
 
+import { useTheme } from "@/theme"
 import { constants } from "@/theme/constants"
 
 export const iconMap = {
@@ -66,15 +67,18 @@ export type IconProps = {
 
 export function KIcon({ size = "regular", name, style, color, children }: IconProps) {
   const pxSize = iconSizes[size] || iconSizes.regular
+  const theme = useTheme()
+
+  const iconColor = color || theme.grayScale[11]
 
   if (children) {
     const child = Children.only(children)
 
     return cloneElement(child, {
       size: pxSize,
-      color: color,
+      color: iconColor,
     })
   }
 
-  return <Image source={iconMap[name]} style={[{ width: pxSize, height: pxSize }, style]} tintColor={color} />
+  return <Image source={iconMap[name]} style={[{ width: pxSize, height: pxSize }, style]} tintColor={iconColor} />
 }

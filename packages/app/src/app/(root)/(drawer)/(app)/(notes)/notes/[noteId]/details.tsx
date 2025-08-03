@@ -1,5 +1,6 @@
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
+import { useHeaderHeight } from "@react-navigation/elements"
 import { useGlobalSearchParams, useLocalSearchParams } from "expo-router"
 
 import { $api, queryClient } from "@/api"
@@ -10,11 +11,15 @@ import { type PriorityOption, PriorityPicker } from "@/components/PriorityPicker
 import { KCheckbox, KInput, KListItem, KListSection, KText } from "@/components/ui"
 import { KDatePicker } from "@/components/ui/KDatePicker"
 import { useDebounceFields } from "@/hooks/useDebounce"
+import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
+import { select } from "@/util/display"
 
 type Note = components["schemas"]["NoteResponse"]
 type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 export default function NoteScreenDetails() {
+  const headerHeight = useHeaderHeight()
+
   const { noteId } = useGlobalSearchParams<{ noteId: string }>()
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
@@ -151,7 +156,13 @@ export default function NoteScreenDetails() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 70}
       >
-        <ScrollView style={styles.container} contentContainerStyle={{ gap: 16 }}>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={{
+            flex: 1,
+            paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
+          }}
+        >
           <KListSection title="Details">
             <KListItem>
               <KText>Priority</KText>

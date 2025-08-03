@@ -39,10 +39,12 @@ export type API = OpenapiQueryClient<Paths> & {
   setQueryData: typeof setQueryData
 }
 
+export let baseUrl: string = process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000"
 export let fetchClient: Client<Paths, `${string}/${string}`>
 export let $api: API
 
 export function updateBaseUrl(url: string) {
+  baseUrl = url
   fetchClient = createFetchClient<Paths>({
     baseUrl: url,
     credentials: "include",
@@ -72,7 +74,7 @@ export function updateBaseUrl(url: string) {
     return result
   }
 }
-updateBaseUrl(process.env.EXPO_PUBLIC_API_URL!)
+updateBaseUrl(baseUrl)
 
 export const queryPersister = createAsyncStoragePersister({
   storage: Platform.select({

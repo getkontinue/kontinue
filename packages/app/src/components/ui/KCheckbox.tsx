@@ -26,18 +26,18 @@ export function KCheckbox({ checked, disabled, onChange, style, size = constants
   const v = useMemo(
     () => ({
       defaultChecked: {
-        backgroundColor: theme.accentScale[8],
+        backgroundColor: theme.accentScale[7],
         height: size - 8,
         width: size - 8,
         opacity: 1,
       },
       pressedChecked: {
-        backgroundColor: theme.accentScale[8],
+        backgroundColor: theme.accentScale[7],
         height: size - 10,
         width: size - 10,
       },
       hoveredChecked: {
-        backgroundColor: theme.accentScale[8],
+        backgroundColor: theme.accentScale[7],
         height: size - 8,
         width: size - 8,
       },
@@ -47,18 +47,18 @@ export function KCheckbox({ checked, disabled, onChange, style, size = constants
         width: size - 8,
       },
       default: {
-        backgroundColor: theme.accentScale[8],
+        backgroundColor: theme.accentScale[7],
         height: 0,
         width: 0,
         opacity: 1,
       },
       pressed: {
-        backgroundColor: theme.accentScale[8],
+        backgroundColor: theme.accentScale[7],
         height: 8,
         width: 8,
       },
       hovered: {
-        backgroundColor: theme.accentScale[8],
+        backgroundColor: theme.accentScale[7],
         height: 0,
         width: 0,
       },
@@ -106,7 +106,7 @@ export function KCheckbox({ checked, disabled, onChange, style, size = constants
       <View
         style={[
           styles.checkbox,
-          { width: size, height: size, borderColor: disabled ? theme.accentScaleAlpha[6] : theme.accentScale[8] },
+          { width: size, height: size, borderColor: disabled ? theme.accentScaleAlpha[6] : v[state].backgroundColor },
           style,
         ]}
       >

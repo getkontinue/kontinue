@@ -1,43 +1,30 @@
 import { useState } from "react"
 import { Dimensions, View } from "react-native"
 
-import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs"
-import { DrawerActions } from "@react-navigation/native"
-import { router, useNavigation } from "expo-router"
+import type { Stack } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { v4 } from "uuid"
 
-import { $api, queryClient } from "@/api"
+import { $api } from "@/api"
 import type { components } from "@/api/openapi"
 import { BlurBackgroundView } from "@/components/BlurBackgroundView/BlurBackgroundView"
 import { KButton, KIcon, KInput, KText } from "@/components/ui"
+import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
 import { constants } from "@/theme"
 import { mapItemIntoList } from "@/util/array"
 import { select } from "@/util/display"
+import { v4 } from "@/util/uuid"
 
 import { useMe } from "./useMe"
 
 const { width } = Dimensions.get("window")
 
+type StackScreenOptions = Parameters<typeof Stack.Screen>[0]["options"]
+
 export function useHomeHeaderOptions() {
-  const navigation = useNavigation()
   const safeAreaInsets = useSafeAreaInsets()
   const { me } = useMe()
 
   const notesOptions = $api.queryOptions("get", "/notes")
-
-  const signOutMutation = $api.useMutation("post", "/users/signout", {
-    onMutate: () => {
-      queryClient.removeQueries({
-        queryKey: ["get", "/users/me"],
-      })
-      queryClient.refetchQueries({
-        queryKey: ["get", "/users/me"],
-      })
-      router.replace("/auth")
-    },
-    onSuccess: () => {},
-  })
 
   const [noteInput, setNoteInput] = useState("")
   const createNoteMutation = $api.useMutation("post", "/notes", {
@@ -101,7 +88,7 @@ export function useHomeHeaderOptions() {
               {props.children}
             </KText>
           </View>
-          <View style={{ flex: 1, width: width - 30, position: "absolute", top: 45 }}>
+          <View style={{ flex: 1, width: width - 30, position: "absolute", top: TopTabsHeight }}>
             <KInput
               variant="soft"
               placeholder="What's on your mind?"
@@ -139,30 +126,7 @@ export function useHomeHeaderOptions() {
         </View>
       )
     },
-    tabBarIcon: ({ color }) => <KIcon name="home" />,
+    tabBarIcon: () => <KIcon name="home" />,
     headerBackground: () => <BlurBackgroundView />,
-    headerRight: () => (
-      <View style={{ marginRight: constants.spacing[2], flexDirection: "row", gap: constants.spacing[1] }}>
-        <KButton
-          variant="ghost"
-          onPress={() => {
-            signOutMutation.mutate({})
-          }}
-        >
-          <KIcon name="search" size="slot" />
-        </KButton>
-        <KButton variant="ghost">
-          <KIcon name="search" size="slot" />
-        </KButton>
-        <KButton
-          variant="ghost"
-          onPress={() => {
-            navigation.dispatch(DrawerActions.toggleDrawer())
-          }}
-        >
-          <KIcon name="user" size="slot" />
-        </KButton>
-      </View>
-    ),
-  } as BottomTabNavigationOptions
+  } as StackScreenOptions
 }

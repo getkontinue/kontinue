@@ -23,6 +23,8 @@
         font-size: 1em;
         color: #000000;
 
+        transition: color 0.2s ease-in-out;
+
         height: 100%;
         min-height: 100%;
 
@@ -36,12 +38,13 @@
         outline: none;
       }
     </style>
+    <style type="text/css" id="editor-styles"></style>
     <link
       rel="stylesheet"
       href="../editor.css"
     />
   </head>
-  <body onload="init()">
+  <body>
     <div style="height: 200px; max-height: 200px">
       <div
         id="editor"

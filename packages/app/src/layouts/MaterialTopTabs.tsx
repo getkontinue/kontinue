@@ -8,6 +8,8 @@ import { withLayoutContext } from "expo-router"
 
 const { Navigator } = createMaterialTopTabNavigator()
 
+export const TopTabsHeight = 48
+
 export const MaterialTopTabs = withLayoutContext<
   MaterialTopTabNavigationOptions,
   typeof Navigator,

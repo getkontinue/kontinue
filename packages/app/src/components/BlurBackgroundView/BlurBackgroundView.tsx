@@ -1,25 +1,14 @@
-import { Animated, type StyleProp, type ViewStyle } from "react-native"
+import { StyleSheet } from "react-native"
 
-import { useTheme } from "@/theme"
+import { BlurView } from "expo-blur"
 
-type BlurBackgroundViewProps = {
-  style?: ViewStyle | Animated.WithAnimatedValue<StyleProp<ViewStyle>>
-  children?: React.ReactNode
-}
-
-export function BlurBackgroundView(props?: BlurBackgroundViewProps) {
-  const theme = useTheme()
+export function BlurBackgroundView() {
   return (
-    <Animated.View
-      style={[
-        props?.style,
-        {
-          flex: 1,
-          backgroundColor: theme.graySurface,
-        },
-      ]}
-    >
-      {props?.children}
-    </Animated.View>
+    <BlurView
+      tint="systemChromeMaterial"
+      intensity={100}
+      style={StyleSheet.absoluteFillObject}
+      experimentalBlurMethod="dimezisBlurView"
+    />
   )
 }

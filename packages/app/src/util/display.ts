@@ -9,7 +9,7 @@ export function getLayout() {
   return "desktop"
 }
 
-export function select<T>(selector: { mobile: T; desktop: T }): T | undefined {
+export function select<T>(selector: { mobile: T; desktop: T }): T {
   const layout = getLayout()
   return selector[layout]
 }

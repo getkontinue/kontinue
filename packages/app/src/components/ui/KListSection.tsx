@@ -2,7 +2,7 @@ import type React from "react"
 import { Children, isValidElement } from "react"
 import { StyleSheet, View } from "react-native"
 
-import { constants } from "@/theme"
+import { constants, useTheme } from "@/theme"
 
 import { KText } from "./KText"
 
@@ -12,10 +12,12 @@ interface KListSectionProps {
 }
 
 export function KListSection({ title, children }: KListSectionProps) {
+  const theme = useTheme()
+
   return (
     <View>
       {title && <KText style={styles.title}>{title}</KText>}
-      <View style={styles.content}>
+      <View style={[styles.content, { backgroundColor: theme.grayScale[0], borderColor: theme.grayScaleAlpha[7] }]}>
         {Children.toArray(children).map((child, index) => {
           if (!isValidElement(child)) {
             return null
@@ -27,7 +29,7 @@ export function KListSection({ title, children }: KListSectionProps) {
                 <View
                   style={{
                     height: StyleSheet.hairlineWidth,
-                    backgroundColor: "#E5E5E7",
+                    backgroundColor: theme.grayScaleAlpha[7],
                     marginHorizontal: constants.spacing[2],
                   }}
                 />
@@ -52,9 +54,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexDirection: "column",
-    backgroundColor: "#FFFFFF",
     borderRadius: constants.spacing[2],
     borderWidth: 1,
-    borderColor: "#E5E5E7",
   },
 })
