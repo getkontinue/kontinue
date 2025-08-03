@@ -54,7 +54,7 @@ pub struct Job {
     pub wid: Uuid,
     pub id: Uuid,
     pub job_type: JobType,
-    pub status: String,
+    pub status: JobStatus,
     pub entity_id: Option<Uuid>, // For media_id, note_id, etc.
     pub job_data: Option<serde_json::Value>, // Additional job parameters
     pub result: Option<serde_json::Value>,

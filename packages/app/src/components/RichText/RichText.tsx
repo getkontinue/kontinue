@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { StyleSheet, View } from "react-native"
 
 import { Editor } from "./Editor"
@@ -70,6 +70,5 @@ const styles = StyleSheet.create({
   },
   editor: {
     flex: 1,
-    maxHeight: 200,
   },
 })

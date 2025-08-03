@@ -1,11 +1,13 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use tokio_postgres::types::{FromSql, ToSql};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::schemas::{Schema, create_table};
 
-#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
+#[postgres(name = "media_status", rename_all = "lowercase")]
 pub enum MediaStatus {
     #[serde(rename = "pending")]
     Pending,
@@ -90,10 +92,7 @@ impl Schema for NoteMedia {
                     "file_type",
                     "TEXT NOT NULL CHECK (file_type IN ('image', 'file'))",
                 ),
-                (
-                    "status",
-                    "TEXT NOT NULL CHECK (status IN ('pending', 'processing', 'completed', 'failed')) DEFAULT 'pending'",
-                ),
+                ("status", "media_status NOT NULL DEFAULT 'pending'"),
                 ("mime_type", "TEXT NOT NULL"),
                 ("file_size", "BIGINT NOT NULL"),
                 ("blurhash", "TEXT NULL"),

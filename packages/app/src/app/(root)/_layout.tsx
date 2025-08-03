@@ -11,6 +11,10 @@ import { LoadingScreen } from "@/components/screens/LoadingScreen"
 import { useMe } from "@/hooks/useMe"
 import { useTheme } from "@/theme"
 
+export const unstable_settings = {
+  initialRouteName: "(drawer)",
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     SpaceMono: require("@/assets/fonts/SpaceMono-Regular.ttf"),
@@ -42,7 +46,7 @@ export default function RootLayout() {
     <RNNProvider value={rnTheme}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={me.isAuthenticated}>
-          <Stack.Screen name="(app)" />
+          <Stack.Screen name="(drawer)" />
         </Stack.Protected>
         <Stack.Protected guard={!me.isAuthenticated}>
           <Stack.Screen name="auth" />

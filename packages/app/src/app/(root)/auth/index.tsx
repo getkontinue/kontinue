@@ -17,13 +17,15 @@ export default function SignInScreen() {
   const { t } = useTranslation()
   const theme = useTheme()
 
+  const meOptions = $api.queryOptions("get", "/users/me")
+
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [hostOption, hostOptionMutation] = useHostOption()
 
   const signInMutation = $api.useMutation("post", "/users/signin", {
     onSuccess: () => {
-      $api.invalidateQueries("get", "/users/me")
+      $api.invalidateQueries(meOptions)
       router.replace("/")
     },
   })

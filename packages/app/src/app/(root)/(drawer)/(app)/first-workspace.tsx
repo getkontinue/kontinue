@@ -54,7 +54,7 @@ export default function FirstWorkspaceScreen() {
 
   const { me } = useMe()
   if (me?.current_workspace) {
-    return <Redirect href="/(root)/(app)/(drawer)/(tabs)" />
+    return <Redirect href="/(root)/(drawer)/(app)/(tabs)/(home)" />
   }
 
   const handleContinue = () => {

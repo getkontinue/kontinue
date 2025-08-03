@@ -16,16 +16,27 @@ export function mapItemIntoList<T>(newItem: T, key: keyof T, options?: { behavio
   }
 }
 
-export function updateItemInList<T>(newItem: Record<string, any>, key: keyof T, keyValue?: any) {
+type UpdateOptions = {
+  keyValue?: any
+  mergeExisting?: boolean
+}
+
+export function updateItemInList<T>(newItem: Record<string, any>, key: keyof T, options?: UpdateOptions) {
   return <TT extends T>(oldList: TT[] | undefined): TT[] => {
     if (!oldList) return []
     const newList = [...oldList]
 
     // @ts-ignore
     const itemKeyValue = newItem[key]
-    const index = newList.findIndex((item) => item[key] !== undefined && (item[key] === keyValue || itemKeyValue))
+    const index = newList.findIndex(
+      (item) => item[key] !== undefined && (item[key] === options?.keyValue || itemKeyValue),
+    )
     if (index !== -1) {
-      newList[index] = { ...newList[index], ...newItem }
+      if (options?.mergeExisting ?? true) {
+        newList[index] = { ...newList[index], ...newItem }
+      } else {
+        newList[index] = newItem as TT
+      }
     }
     return newList
   }

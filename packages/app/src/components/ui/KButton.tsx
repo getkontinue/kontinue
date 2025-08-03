@@ -125,10 +125,12 @@ const getVariants = (variant: Variant, theme: Theme): ButtonVariant => {
             backgroundColor: "transparent",
           },
           pressed: {
-            backgroundColor: theme.accentScaleAlpha[2],
+            backgroundColor: "transparent",
+            opacity: 0.5,
           },
           hovered: {
-            backgroundColor: theme.accentScaleAlpha[1],
+            backgroundColor: "transparent",
+            opacity: 0.8,
           },
           disabled: {},
         },

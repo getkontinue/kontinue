@@ -19,6 +19,7 @@ export function useDebounce<T extends (...args: any[]) => void>(callback: T, opt
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const accumulatedDataRef = useRef<Record<string, any>>({})
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   const debouncedCallback = useCallback(
     ((...args: Parameters<T>) => {
       if (timeoutRef.current) {

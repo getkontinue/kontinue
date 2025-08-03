@@ -1,21 +1,24 @@
-import { useState } from "react"
-import { Dimensions, Platform, View } from "react-native"
+import { Dimensions, TouchableOpacity, View } from "react-native"
 
 import { DrawerActions } from "@react-navigation/native"
-import { Redirect, router, Tabs, useNavigation } from "expo-router"
+import { Redirect, router, type ScreenProps, Tabs, useGlobalSearchParams, useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { $api, queryClient } from "@/api"
 import type { components } from "@/api/openapi"
 import { BlurBackgroundView } from "@/components/BlurBackgroundView/BlurBackgroundView"
 import { HapticTab } from "@/components/HapticTab"
-import { KButton, KIcon, KInput, KText } from "@/components/ui"
+import { KButton, KIcon, KLabel, KText } from "@/components/ui"
+import { useHomeHeaderOptions } from "@/hooks/useHomeHeaderOptions"
 import { useMe } from "@/hooks/useMe"
 import { constants, useTheme } from "@/theme"
 import { mapItemIntoList } from "@/util/array"
+import { select } from "@/util/display"
 import { v4 } from "@/util/uuid"
 
-const { width } = Dimensions.get("screen")
+export const unstable_settings = {
+  initialRouteName: "(home)",
+}
 
 export default function TabLayout() {
   const theme = useTheme()
@@ -25,15 +28,21 @@ export default function TabLayout() {
   const notesOptions = $api.queryOptions("get", "/notes")
   const { me } = useMe()
 
-  const [noteInput, setNoteInput] = useState("")
+  const { noteId } = useGlobalSearchParams<{ noteId?: string }>()
+
+  const note = $api.useQuery("get", "/notes/{id}", {
+    params: { path: { id: noteId! } },
+    enabled: !!noteId,
+  })
+
   const createNoteMutation = $api.useMutation("post", "/notes", {
     onMutate: (payload) => {
       const newNote: components["schemas"]["NoteResponse"] = {
         id: payload.body.id || v4(),
         wid: me?.current_workspace!,
         title: payload.body.title,
-        description: "",
-        description_json: {},
+        content: "",
+        content_json: {},
         note_type: "note",
         completed: false,
         created_at: new Date().toISOString(),
@@ -47,11 +56,9 @@ export default function TabLayout() {
       $api.setQueryData(notesOptions, (oldData) => {
         return mapItemIntoList(newNote, "id")(oldData)
       })
-      setNoteInput("")
     },
     onSuccess: (data) => {
       $api.setQueryData(notesOptions, mapItemIntoList(data, "id"))
-      setNoteInput("")
     },
     scope: {
       id: "notes",
@@ -70,6 +77,8 @@ export default function TabLayout() {
     },
     onSuccess: () => {},
   })
+
+  const homeHeaderOptions = useHomeHeaderOptions()
 
   if (!me?.current_workspace) {
     return <Redirect href="/first-workspace" />
@@ -109,97 +118,54 @@ export default function TabLayout() {
             <KButton variant="ghost">
               <KIcon name="search" size="slot" />
             </KButton>
-            {/* Hide for web because the drawer (sidebar) is always visible */}
-            {Platform.OS !== "web" ? (
-              <KButton
-                variant="ghost"
-                onPress={() => {
-                  navigation.dispatch(DrawerActions.toggleDrawer())
-                }}
-              >
-                <KIcon name="user" size="slot" />
-              </KButton>
-            ) : null}
+            <KButton
+              variant="ghost"
+              onPress={() => {
+                navigation.dispatch(DrawerActions.toggleDrawer())
+              }}
+            >
+              <KIcon name="user" size="slot" />
+            </KButton>
           </View>
         ),
       }}
       safeAreaInsets={{ bottom: 0 }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          headerStyle: {
-            height: 105 + safeAreaInsets.top,
-          },
-          headerRightContainerStyle: {
-            alignItems: "flex-start",
-            marginTop: constants.spacing[2],
-            paddingTop: safeAreaInsets.top,
-          },
-          headerTitle: (props) => {
-            return (
-              <View style={{ flex: 1, alignItems: "flex-start", marginTop: constants.spacing[2] }}>
-                <View style={{ marginTop: constants.spacing[2] }}>
-                  <KText
-                    style={{
-                      fontSize: 20,
-                      fontWeight: "bold",
-                    }}
-                  >
-                    {props.children}
-                  </KText>
-                </View>
-                <View style={{ flex: 1, width: width - 30, position: "absolute", top: 45 }}>
-                  <KInput
-                    variant="soft"
-                    placeholder="What's on your mind?"
-                    value={noteInput}
-                    onChangeText={setNoteInput}
-                    returnKeyType="done"
-                    onSubmitEditing={() => {
-                      createNoteMutation.mutate({
-                        body: {
-                          id: v4(),
-                          title: noteInput,
-                        },
-                      })
-                      setNoteInput("")
-                    }}
-                  >
-                    <KInput.Slot />
-                    <KButton
-                      size="slot"
-                      variant="ghost"
-                      onPress={() => {
-                        createNoteMutation.mutate({
-                          body: {
-                            id: v4(),
-                            title: noteInput,
-                          },
-                        })
-                        setNoteInput("")
-                      }}
-                    >
-                      <KIcon name="plus circle" size="slot" />
-                    </KButton>
-                  </KInput>
-                </View>
-              </View>
-            )
-          },
-          tabBarIcon: ({ color }) => <KIcon name="home" />,
-        }}
-      />
+      <Tabs.Screen name="(home)" options={homeHeaderOptions} />
       <Tabs.Screen
         name="new-note"
         options={{
           title: "New Note",
           tabBarIcon: ({ color }) => <KIcon name="plus square" />,
+          tabBarButton: ({ children, onPress, onLongPress, delayLongPress, href, ...props }) => {
+            const newId = v4()
+            return (
+              <TouchableOpacity
+                {...props}
+                onPress={() => {
+                  createNoteMutation.mutate(
+                    {
+                      body: {
+                        id: newId,
+                        title: "",
+                      },
+                    },
+                    {
+                      onSettled: () => {
+                        router.push(`/notes/${newId}`)
+                      },
+                    },
+                  )
+                }}
+              >
+                {children}
+              </TouchableOpacity>
+            )
+          },
         }}
       />
       <Tabs.Screen
-        name="projects"
+        name="(projects)/projects"
         options={{
           title: "Projects",
           tabBarIcon: ({ color }) => <KIcon name="box" />,

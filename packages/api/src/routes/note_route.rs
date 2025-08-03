@@ -45,8 +45,8 @@ pub struct NoteResponse {
     pub id: Uuid,
     pub wid: Uuid,
     pub title: String,
-    pub description: String,
-    pub description_json: serde_json::Value,
+    pub content: String,
+    pub content_json: serde_json::Value,
     pub note_type: NoteType,
     pub completed: bool,
     pub priority: NotePriority,
@@ -88,8 +88,8 @@ async fn list_notes(
             title: row.get("title"),
             note_type: row.get("note_type"),
             note_order: row.get("note_order"),
-            description: row.get("description"),
-            description_json: row.get("description_json"),
+            content: row.get("content"),
+            content_json: row.get("content_json"),
             completed: row.get("completed"),
             priority: row.get("priority"),
             start_date: row.get("start_date"),
@@ -131,8 +131,8 @@ async fn get_note(
         id: row.get("id"),
         wid: user.wid,
         title: row.get("title"),
-        description: row.get("description"),
-        description_json: row.get("description_json"),
+        content: row.get("content"),
+        content_json: row.get("content_json"),
         completed: row.get("completed"),
         priority: row.get("priority"),
         note_order: row.get("note_order"),
@@ -249,8 +249,8 @@ async fn create_note(
         id: note_id,
         wid: user.wid,
         title: row.get("title"),
-        description: row.get("description"),
-        description_json: row.get("description_json"),
+        content: row.get("content"),
+        content_json: row.get("content_json"),
         note_order: 0,
         note_type: row.get("note_type"),
         completed: row.get("completed"),
@@ -264,9 +264,8 @@ async fn create_note(
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct NoteUpdateRequest {
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub description_json: Option<serde_json::Value>,
+    pub content: Option<String>,
+    pub content_json: Option<serde_json::Value>,
     pub completed: Option<bool>,
     pub priority: Option<String>,
     pub start_date: Option<DateTime<Utc>>,
@@ -316,27 +315,29 @@ async fn update_note(
     let mut sets = vec![];
     let mut params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = vec![];
     let mut idx = 1;
-    if let Some(title) = &payload.title {
-        sets.push(format!("title = ${idx}"));
-        params.push(title);
-        idx += 1;
-    }
 
-    if (payload.description.is_some() && payload.description_json.is_none())
-        || (payload.description_json.is_some() && payload.description.is_none())
+    if (payload.content.is_some() && payload.content_json.is_none())
+        || (payload.content_json.is_some() && payload.content.is_none())
     {
         return Err(AppError::BadRequest(
-            "When updating description, you must provide both description and description_json or neither",
+            "When updating content, you must provide both content and content_json or neither",
         ));
     }
-    if let Some(description) = &payload.description {
-        sets.push(format!("description = ${idx}"));
-        params.push(description);
+
+    let title;
+    if let Some(content) = &payload.content {
+        sets.push(format!("content = ${idx}"));
+        params.push(content);
+        idx += 1;
+
+        title = content.lines().next().unwrap_or("").trim().to_string();
+        sets.push(format!("title = ${idx}"));
+        params.push(&title);
         idx += 1;
     }
-    if let Some(description_json) = &payload.description_json {
-        sets.push(format!("description_json = ${idx}"));
-        params.push(description_json);
+    if let Some(content_json) = &payload.content_json {
+        sets.push(format!("content_json = ${idx}"));
+        params.push(content_json);
         idx += 1;
     }
 
@@ -382,8 +383,8 @@ async fn update_note(
         id,
         wid: user.wid,
         title: row.get("title"),
-        description: row.get("description"),
-        description_json: row.get("description_json"),
+        content: row.get("content"),
+        content_json: row.get("content_json"),
         completed: row.get("completed"),
         note_type: row.get("note_type"),
         priority: row.get("priority"),

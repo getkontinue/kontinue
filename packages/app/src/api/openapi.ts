@@ -598,10 +598,10 @@ export type components = {
         NotePriority: "lowest" | "lower" | "low" | "default" | "high" | "higher" | "highest";
         NoteResponse: {
             completed: boolean;
+            content: string;
+            content_json: unknown;
             /** Format: date-time */
             created_at: string;
-            description: string;
-            description_json: unknown;
             /** Format: date-time */
             end_date?: string | null;
             /** Format: uuid */
@@ -629,7 +629,6 @@ export type components = {
             priority?: string | null;
             /** Format: date-time */
             start_date?: string | null;
-            title?: string | null;
         };
         ProjectCreateRequest: {
             color: string;

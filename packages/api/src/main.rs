@@ -9,7 +9,6 @@ use config::Config;
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 
 use tokio_postgres::NoTls;
-use tokio_postgres::types::{FromSql, ToSql};
 use tower_http::compression::CompressionLayer;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
@@ -25,7 +24,7 @@ mod schemas;
 mod utils;
 
 use crate::routes::{notes, projects, uploads, users, workspaces};
-use crate::schemas::Schema;
+use crate::utils::database::DatabaseManager;
 use crate::utils::job_queue::JobQueue;
 use crate::utils::storage::{StorageDriver, create_storage_driver};
 
@@ -86,62 +85,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mgr_config = ManagerConfig {
         recycling_method: RecyclingMethod::Fast,
     };
+
     let mgr = Manager::from_config(pg_config, NoTls, mgr_config);
     let pool = Pool::builder(mgr).max_size(16).build().unwrap();
 
-    // While developing, drop all tables to ensure a clean state
-    let drop_tables = settings.get_bool("debug.__CLEAR_DATABASE").unwrap_or(true);
-    if drop_tables {
-        let db = pool.get().await?;
-        db.execute("DROP TABLE IF EXISTS note_labels", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS project_notes", &[])
-            .await?;
-        db.execute("DROP TABLE IF EXISTS note_note_relations", &[])
-            .await?;
-        db.execute("DROP TABLE IF EXISTS user_roles", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS user_sessions", &[])
-            .await?;
-        db.execute("DROP TABLE IF EXISTS note_user_assignments", &[])
-            .await?;
-        db.execute("DROP TABLE IF EXISTS note_media", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS notes", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS users", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS project_lanes", &[])
-            .await?;
-        db.execute("DROP TABLE IF EXISTS projects", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS labels", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS jobs", &[]).await?;
-        db.execute("DROP TABLE IF EXISTS workspaces", &[]).await?;
+    // Initialize database schema
+    let db_manager = DatabaseManager::new(pool.clone());
+    let drop_tables = settings.get_bool("debug.__CLEAR_DATABASE").unwrap_or(false);
+    db_manager.initialize_database(drop_tables).await?;
+
+    // Verify schema is correct
+    if !db_manager.verify_schema().await? {
+        return Err("Database schema verification failed".into());
     }
-
-    // Create the database schema if it doesn't exist
-    let db = pool.get().await?;
-    db.execute(&schemas::Workspace::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::Job::table_definition(), &[]).await?;
-    db.execute(&schemas::User::table_definition(), &[]).await?;
-    db.execute(&schemas::Note::table_definition(), &[]).await?;
-    db.execute(&schemas::NoteMedia::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::Project::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::ProjectLane::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::Label::table_definition(), &[]).await?;
-
-    // Relations
-    db.execute(&schemas::UserSession::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::UserRole::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::NoteUserAssignment::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::NoteNoteRelation::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::NoteLabel::table_definition(), &[])
-        .await?;
-    db.execute(&schemas::ProjectNote::table_definition(), &[])
-        .await?;
 
     let server_host = settings
         .get_string("server.host")
@@ -246,17 +202,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .with_graceful_shutdown(async {
         let ctrl_c = async {
-            use tokio::signal;
-            signal::ctrl_c()
+            tokio::signal::ctrl_c()
                 .await
                 .expect("failed to install Ctrl+C handler");
         };
 
         #[cfg(unix)]
         let terminate = async {
-            use tokio::signal;
-
-            signal::unix::signal(signal::unix::SignalKind::terminate())
+            use tokio::signal::unix::{SignalKind, signal};
+            signal(SignalKind::terminate())
                 .expect("failed to install signal handler")
                 .recv()
                 .await;
@@ -266,24 +220,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let terminate = std::future::pending::<()>();
 
         tokio::select! {
-            _ = terminate => {
-                tracing::info!("Shutting down server...");
-                tracing::info!("Shutting down job queue...");
-                let job_queue =
-                    Arc::try_unwrap(shutdown_state.job_queue).unwrap_or_else(|arc| (*arc).clone());
-                job_queue.shutdown().await;
-                tracing::info!("Job queue shut down complete");
-            },
             _ = ctrl_c => {
-
-                tracing::info!("Shutting down server...");
-                tracing::info!("Shutting down job queue...");
-                let job_queue =
-                    Arc::try_unwrap(shutdown_state.job_queue).unwrap_or_else(|arc| (*arc).clone());
-                job_queue.shutdown().await;
-                tracing::info!("Job queue shut down complete");
+                tracing::info!("Received Ctrl+C, shutting down gracefully...");
+            },
+            _ = terminate => {
+                tracing::info!("Received SIGTERM, shutting down gracefully...");
             },
         }
+
+        // Shutdown job queue
+        tracing::info!("Shutting down job queue...");
+        let job_queue =
+            Arc::try_unwrap(shutdown_state.job_queue).unwrap_or_else(|arc| (*arc).clone());
+        job_queue.shutdown().await;
+        tracing::info!("Job queue shut down complete");
     })
     .await
     .expect("server failed");

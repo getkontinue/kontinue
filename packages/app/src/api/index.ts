@@ -16,9 +16,9 @@ type ValidMethodsForPath<P extends keyof Paths> = {
   [K in keyof Paths[P]]: Paths[P][K] extends undefined ? never : K
 }[keyof Paths[P]]
 
-export function invalidateQueries<P extends keyof Paths, M extends ValidMethodsForPath<P>>(method: M, path: P) {
+export function invalidateQueries<QO extends QueryOptionsFn<Paths>, RQO extends ReturnType<QO>>(opt: RQO): void {
   queryClient.invalidateQueries({
-    queryKey: [method, path],
+    queryKey: opt.queryKey,
   })
 }
 

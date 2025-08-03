@@ -16,7 +16,7 @@ export const NoteItem = ({ note }: NoteItemProps) => {
   const updateNoteMutation = $api.useMutation("put", `/notes/{id}`, {
     onMutate: (payload) => {
       const noteOptions = $api.queryOptions("get", "/notes")
-      $api.setQueryData(noteOptions, updateItemInList(payload.body, "id", payload.params.path.id))
+      $api.setQueryData(noteOptions, updateItemInList(payload.body, "id", { keyValue: payload.params.path.id }))
     },
     onSuccess: (data) => {
       const noteOptions = $api.queryOptions("get", "/notes")

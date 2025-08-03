@@ -1,20 +1,19 @@
-import { Platform } from "react-native"
-
 import { Drawer } from "expo-router/drawer"
+
+export const unstable_settings = {
+  initialRouteName: "(app)",
+}
 
 export default function DrawerLayout() {
   return (
     <Drawer
       screenOptions={{
         headerShown: false,
-        drawerType: Platform.select({
-          web: "permanent",
-          default: "slide",
-        }),
+        drawerType: "slide",
       }}
     >
       <Drawer.Screen
-        name="(tabs)"
+        name="(app)"
         options={{
           drawerLabel: "Home",
           title: "overview",

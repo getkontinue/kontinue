@@ -16,9 +16,14 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState("")
   const [repeatPassword, setRepeatPassword] = useState("")
 
+  const meOptions = $api.queryOptions("get", "/users/me")
+
   const registerMutation = $api.useMutation("post", "/users/register", {
     onSuccess: () => {
-      router.replace("/(root)/(app)/(drawer)/(tabs)")
+      $api.invalidateQueries(meOptions)
+      setTimeout(() => {
+        router.replace("/(root)/(app)/(drawer)/(tabs)")
+      }, 500)
     },
   })
 

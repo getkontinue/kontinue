@@ -1771,8 +1771,8 @@
           "id",
           "wid",
           "title",
-          "description",
-          "description_json",
+          "content",
+          "content_json",
           "note_type",
           "completed",
           "priority",
@@ -1784,14 +1784,14 @@
           "completed": {
             "type": "boolean"
           },
+          "content": {
+            "type": "string"
+          },
+          "content_json": {},
           "created_at": {
             "type": "string",
             "format": "date-time"
           },
-          "description": {
-            "type": "string"
-          },
-          "description_json": {},
           "end_date": {
             "type": [
               "string",
@@ -1849,13 +1849,13 @@
               "null"
             ]
           },
-          "description": {
+          "content": {
             "type": [
               "string",
               "null"
             ]
           },
-          "description_json": {},
+          "content_json": {},
           "end_date": {
             "type": [
               "string",
@@ -1875,12 +1875,6 @@
               "null"
             ],
             "format": "date-time"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
           }
         }
       },

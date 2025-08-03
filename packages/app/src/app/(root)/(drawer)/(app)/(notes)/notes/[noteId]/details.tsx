@@ -1,5 +1,7 @@
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
+import { useLocalSearchParams } from "expo-router"
+
 import { $api, queryClient } from "@/api"
 import type { components } from "@/api/openapi"
 import { MediaGallery } from "@/components/MediaGallery"
@@ -9,23 +11,26 @@ import { RichText } from "@/components/RichText/RichText"
 import { KCheckbox, KEditableText, KInput, KListItem, KListSection, KText } from "@/components/ui"
 import { KDatePicker } from "@/components/ui/KDatePicker"
 import { useDebounceFields } from "@/hooks/useDebounce"
+import { updateItemInList } from "@/util/array"
 
 type Note = components["schemas"]["NoteResponse"]
 type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
-export type NoteScreenProps = {
-  noteId: string
-}
+export default function NoteScreenDetails() {
+  const { noteId } = useLocalSearchParams<{ noteId: string }>()
 
-export function NoteScreen({ noteId }: NoteScreenProps) {
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
   })
   const noteOptions = $api.queryOptions("get", "/notes/{id}", {
     params: { path: { id: noteId } },
   })
-
   const noteMedia = $api.useQuery("get", "/notes/{id}/media", {
+    params: { path: { id: noteId } },
+  })
+
+  const notesOptions = $api.queryOptions("get", "/notes")
+  const noteMediaOptions = $api.queryOptions("get", "/notes/{id}/media", {
     params: { path: { id: noteId } },
   })
 
@@ -43,7 +48,7 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
       return { previousNote: note.data }
     },
     onSettled: () => {
-      $api.invalidateQueries("get", "/notes/{id}")
+      $api.invalidateQueries(notesOptions)
     },
   })
 
@@ -53,7 +58,7 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
 
   const deleteMedia = $api.useMutation("delete", "/notes/{id}/media/{media_id}", {
     onSuccess: () => {
-      $api.invalidateQueries("get", "/notes/{id}/media")
+      $api.invalidateQueries(noteMediaOptions)
     },
   })
 
@@ -64,23 +69,37 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
     })
   }, 1000)
 
-  const queryOptions = $api.queryOptions("get", "/notes/{id}", {
+  const noteQueryOptions = $api.queryOptions("get", "/notes/{id}", {
     params: { path: { id: noteId } },
   })
+  const notesQueryOptions = $api.queryOptions("get", "/notes")
 
   const updateField = <T extends keyof Note>(field: T, value: NonNullable<Note[T]>) => {
     console.log(`Updating field ${field} with value:`, value)
-    $api.setQueryData(queryOptions, (prevData) => ({
+    $api.setQueryData(noteQueryOptions, (prevData) => ({
       ...prevData,
       [field]: value,
     }))
     debouncedSave({ [field]: value })
   }
 
-  const updateDescription = (text: string, json: any) => {
+  const updateContent = (text: string, json: any) => {
+    const firstLine = text.split("\n")[0] || ""
+
+    $api.setQueryData(noteQueryOptions, (prevData) => ({
+      ...prevData,
+      title: firstLine,
+    }))
+    $api.setQueryData(
+      notesQueryOptions,
+      updateItemInList({ title: firstLine }, "id", {
+        keyValue: noteId,
+      }),
+    )
+
     debouncedSave({
-      description: text,
-      description_json: json,
+      content: text,
+      content_json: json,
     })
   }
 
@@ -116,7 +135,7 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
       })
 
       // Invalidate queries to refresh the media list
-      $api.invalidateQueries("get", "/notes/{id}/media")
+      $api.invalidateQueries(noteMediaOptions)
     } catch (error) {
       console.error("Failed to upload media:", error)
       throw error
@@ -151,35 +170,13 @@ export function NoteScreen({ noteId }: NoteScreenProps) {
   const currentEndDate = note.data?.end_date || ""
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} key={noteId}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 70}
       >
         <ScrollView style={styles.container} contentContainerStyle={{ gap: 16 }}>
-          {/* <View style={styles.titleContainer}>
-            <KEditableText
-              defaultValue={currentTitle}
-              onChangeText={(text) => updateField("title", text)}
-              placeholder="Note title"
-              style={styles.titleWrapper}
-              textStyle={styles.titleText}
-            />
-          </View> */}
-
-          <KListSection title="Description">
-            <View style={styles.descriptionContainer}>
-              <RichText
-                initialText={note.data?.description ?? ""}
-                initialContent={note.data?.description_json ?? {}}
-                onChange={(state) => {
-                  updateDescription(state.text, state.json)
-                }}
-              />
-            </View>
-          </KListSection>
-
           <KListSection title="Details">
             <KListItem>
               <KText>Priority</KText>

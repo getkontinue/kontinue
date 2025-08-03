@@ -124,27 +124,25 @@ impl JobWorker {
         info!("Job worker {} started", self.id);
 
         loop {
-            // Check for shutdown signal first
-            match self.shutdown_receiver.try_recv() {
-                Ok(_) => {
-                    info!("Job worker {} received shutdown signal", self.id);
-                    break;
+            // Check for shutdown signal with timeout
+            match tokio::time::timeout(Duration::from_millis(100), self.shutdown_receiver.recv()).await {
+                Ok(shutdown_result) => {
+                    match shutdown_result {
+                        Ok(_) => {
+                            info!("Job worker {} received shutdown signal", self.id);
+                            break;
+                        }
+                        Err(_) => {
+                            info!("Job worker {} shutdown channel closed", self.id);
+                            break;
+                        }
+                    }
                 }
-                Err(tokio::sync::broadcast::error::TryRecvError::Empty) => {
-                    // No shutdown signal, continue with work
-                }
-                Err(tokio::sync::broadcast::error::TryRecvError::Closed) => {
-                    info!("Job worker {} shutdown channel closed", self.id);
-                    break;
-                }
-                Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_)) => {
-                    info!("Job worker {} received shutdown signal (lagged)", self.id);
-                    break;
+                Err(_) => {
+                    // Timeout occurred, no shutdown signal received, do work
+                    self.work_loop().await;
                 }
             }
-
-            // Do work
-            self.work_loop().await;
         }
 
         info!("Job worker {} shut down", self.id);
@@ -202,12 +200,12 @@ impl JobWorker {
                 }
             }
             Ok(None) => {
-                // No pending jobs, sleep for a bit
-                sleep(Duration::from_secs(1)).await;
+                // No pending jobs, sleep for a shorter duration to be more responsive
+                sleep(Duration::from_millis(100)).await;
             }
             Err(e) => {
                 error!("Worker {} failed to get next job: {}", self.id, e);
-                sleep(Duration::from_secs(5)).await;
+                sleep(Duration::from_millis(500)).await;
             }
         }
     }

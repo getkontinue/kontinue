@@ -10,6 +10,7 @@ import type { components } from "@/api/openapi"
 import { NoteItem } from "@/components/NoteItem"
 import { constants, useTheme } from "@/theme"
 import { arrayMove } from "@/util/array"
+import { select } from "@/util/display"
 
 function CustomDropIndicator() {
   const theme = useTheme()
@@ -29,8 +30,8 @@ function CustomDropIndicator() {
 export default function HomeScreen() {
   const scrollableRef = useAnimatedRef<Animated.ScrollView>()
   const headerHeight = useHeaderHeight()
-
   const noteQuery = $api.useQuery("get", "/notes")
+  const noteOptions = $api.queryOptions("get", "/notes")
 
   const moveNoteMutation = $api.useMutation("post", "/notes/{id}/move", {
     onMutate: (payload) => {
@@ -40,7 +41,7 @@ export default function HomeScreen() {
       )
     },
     onSuccess: (data) => {
-      $api.invalidateQueries("get", "/notes")
+      $api.invalidateQueries(noteOptions)
     },
     scope: {
       id: "notes",
@@ -69,7 +70,12 @@ export default function HomeScreen() {
       <View style={styles.noteContainer}>
         <Animated.ScrollView
           ref={scrollableRef}
-          contentContainerStyle={{ paddingTop: headerHeight }}
+          contentContainerStyle={{
+            paddingTop: select({
+              mobile: headerHeight,
+              desktop: 0,
+            }),
+          }}
           scrollIndicatorInsets={{ top: headerHeight }}
         >
           <Sortable.Grid

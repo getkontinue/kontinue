@@ -1,14 +1,17 @@
-import { Platform, TouchableOpacity, View } from "react-native"
+import { Dimensions, TouchableOpacity, View } from "react-native"
 
 import { router, Stack, useGlobalSearchParams } from "expo-router"
 
 import { $api } from "@/api"
-import { BlurBackgroundView } from "@/components/BlurBackgroundView/BlurBackgroundView"
-import { KButton, KIcon, KLabel, KModal, KText } from "@/components/ui"
+import { KButton, KIcon, KLabel, KText } from "@/components/ui"
+import { useHomeHeaderOptions } from "@/hooks/useHomeHeaderOptions"
+import { select } from "@/util/display"
 
 export const unstable_settings = {
-  initialRouteName: "(drawer)",
+  initialRouteName: "(tabs)",
 }
+
+type ScreenProps = Parameters<typeof Stack.Screen>[0]["options"]
 
 type NoteNavigationButtonsProps = {
   noteId: string | undefined
@@ -25,14 +28,14 @@ function NoteNavigationButtons({ noteId }: NoteNavigationButtonsProps) {
   const goToPrevious = () => {
     if (hasPrevious) {
       const previousNote = notesQuery.data[currentIndex - 1]
-      router.replace(`/notes/${previousNote.id}`)
+      router.push(`/notes/${previousNote.id}`)
     }
   }
 
   const goToNext = () => {
     if (hasNext) {
       const nextNote = notesQuery.data[currentIndex + 1]
-      router.replace(`/notes/${nextNote.id}`)
+      router.push(`/notes/${nextNote.id}`)
     }
   }
 
@@ -48,8 +51,6 @@ function NoteNavigationButtons({ noteId }: NoteNavigationButtonsProps) {
   )
 }
 
-type ScreenProps = Parameters<typeof Stack.Screen>[0]["options"]
-
 export default function AppLayout() {
   const { noteId } = useGlobalSearchParams<{ noteId?: string }>()
 
@@ -58,16 +59,20 @@ export default function AppLayout() {
     enabled: !!noteId,
   })
 
+  const homeHeaderOptions = useHomeHeaderOptions()
+
   return (
-    <Stack initialRouteName="(drawer)">
-      <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
+    <Stack initialRouteName="(tabs)">
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="first-workspace" options={{ headerShown: false }} />
       <Stack.Screen
-        name="notes/[noteId]"
-        options={Platform.select({
-          web: KModal.Presentation,
-          default: {
+        name="(notes)"
+        options={select<ScreenProps>({
+          desktop: homeHeaderOptions,
+          mobile: {
             headerShown: true,
+            headerBackTitle: "Back",
+            headerTransparent: false,
             headerTitle: () =>
               note.data?.completed ? (
                 <TouchableOpacity onPress={() => {}}>
@@ -81,11 +86,10 @@ export default function AppLayout() {
               ) : (
                 <View />
               ),
-            headerBackTitle: "Back",
-            headerBackground: () => <BlurBackgroundView />,
+            headerBackground: () => <View style={{ backgroundColor: "transparent" }} />,
+            // headerBackground: () => <BlurBackgroundView />,
             headerRight: () => <NoteNavigationButtons noteId={noteId} />,
-            animation: "none",
-          } as ScreenProps,
+          },
         })}
       />
     </Stack>
