@@ -1,6 +1,3 @@
-import { useHeaderHeight } from "@react-navigation/elements"
-
-import { KIcon } from "@/components/ui"
 import { MaterialTopTabs } from "@/layouts/MaterialTopTabs"
 
 export const unstable_settings = {

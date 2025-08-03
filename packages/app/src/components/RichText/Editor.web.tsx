@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useMemo } from "react"
+import { createContext, useEffect, useImperativeHandle, useMemo } from "react"
 
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import { StarterKit } from "@tiptap/starter-kit"
@@ -19,12 +19,11 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
   const editor = useEditor({
     extensions,
     content: editorContent.json,
+    onUpdate: ({ editor }) => {
+      setEditorContent(getEditorContent(editor))
+    },
   })
 
-  const internalContent = useEditorState({
-    editor,
-    selector: (ctx) => getEditorContent(ctx.editor),
-  })
   const internalState = useEditorState({
     editor,
     selector: (ctx) => getEditorState(ctx.editor),
@@ -34,10 +33,6 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
     setEditorState(internalState)
   }, [setEditorState, internalState])
 
-  useEffect(() => {
-    setEditorContent(internalContent)
-  }, [setEditorContent, internalContent])
-
   const editorActions = useMemo(() => getEditorActions(editor), [editor])
 
   useImperativeHandle(ref, () => {
@@ -45,8 +40,13 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
       triggerEditorAction: (action: EditorAction) => {
         editorActions[action]?.()
       },
+      setEditorContent: (content: RichTextEditorProps["editorContent"]) => {
+        if (editor) {
+          editor.commands.setContent(content.json)
+        }
+      },
     }
-  }, [editorActions])
+  }, [editorActions, editor])
 
   if (!editor) {
     return null

@@ -84,6 +84,7 @@ export type EditorAction = keyof ReturnType<typeof getEditorActions>
 
 export type EditorRef = {
   triggerEditorAction: (action: EditorAction) => void
+  setEditorContent: (content: EditorContent) => void
 }
 
 export type RichTextEditorProps = {

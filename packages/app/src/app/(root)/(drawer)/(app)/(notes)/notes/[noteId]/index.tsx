@@ -14,9 +14,9 @@ type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 export default function NoteScreen() {
   const { noteId } = useLocalSearchParams<{ noteId: string }>()
-
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
+    enabled: !!noteId,
   })
   const noteOptions = $api.queryOptions("get", "/notes/{id}", {
     params: { path: { id: noteId } },
@@ -66,15 +66,6 @@ export default function NoteScreen() {
     params: { path: { id: noteId } },
   })
   const notesQueryOptions = $api.queryOptions("get", "/notes")
-
-  const updateField = <T extends keyof Note>(field: T, value: NonNullable<Note[T]>) => {
-    console.log(`Updating field ${field} with value:`, value)
-    $api.setQueryData(noteQueryOptions, (prevData) => ({
-      ...prevData,
-      [field]: value,
-    }))
-    debouncedSave({ [field]: value })
-  }
 
   const updateContent = (text: string, json: any) => {
     const firstLine = text.split("\n")[0] || ""
@@ -163,7 +154,7 @@ export default function NoteScreen() {
   const currentEndDate = note.data?.end_date || ""
 
   return (
-    <View style={{ flex: 1 }} key={noteId}>
+    <View style={{ flex: 1 }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -182,8 +173,8 @@ export default function NoteScreen() {
 
           <View style={styles.descriptionContainer}>
             <RichText
-              initialText={note.data?.content ?? ""}
-              initialContent={note.data?.content_json ?? {}}
+              text={note.data?.content ?? ""}
+              content={note.data?.content_json ?? {}}
               onChange={(state) => {
                 updateContent(state.text, state.json)
               }}

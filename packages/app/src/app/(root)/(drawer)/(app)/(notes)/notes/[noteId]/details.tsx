@@ -1,24 +1,21 @@
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
-import { useLocalSearchParams } from "expo-router"
+import { useGlobalSearchParams, useLocalSearchParams } from "expo-router"
 
 import { $api, queryClient } from "@/api"
 import type { components } from "@/api/openapi"
 import { MediaGallery } from "@/components/MediaGallery"
 import { MediaUpload } from "@/components/MediaUpload"
 import { type PriorityOption, PriorityPicker } from "@/components/PriorityPicker"
-import { RichText } from "@/components/RichText/RichText"
-import { KCheckbox, KEditableText, KInput, KListItem, KListSection, KText } from "@/components/ui"
+import { KCheckbox, KInput, KListItem, KListSection, KText } from "@/components/ui"
 import { KDatePicker } from "@/components/ui/KDatePicker"
 import { useDebounceFields } from "@/hooks/useDebounce"
-import { updateItemInList } from "@/util/array"
 
 type Note = components["schemas"]["NoteResponse"]
 type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 export default function NoteScreenDetails() {
-  const { noteId } = useLocalSearchParams<{ noteId: string }>()
-
+  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
   })
@@ -72,35 +69,13 @@ export default function NoteScreenDetails() {
   const noteQueryOptions = $api.queryOptions("get", "/notes/{id}", {
     params: { path: { id: noteId } },
   })
-  const notesQueryOptions = $api.queryOptions("get", "/notes")
 
   const updateField = <T extends keyof Note>(field: T, value: NonNullable<Note[T]>) => {
-    console.log(`Updating field ${field} with value:`, value)
     $api.setQueryData(noteQueryOptions, (prevData) => ({
       ...prevData,
       [field]: value,
     }))
     debouncedSave({ [field]: value })
-  }
-
-  const updateContent = (text: string, json: any) => {
-    const firstLine = text.split("\n")[0] || ""
-
-    $api.setQueryData(noteQueryOptions, (prevData) => ({
-      ...prevData,
-      title: firstLine,
-    }))
-    $api.setQueryData(
-      notesQueryOptions,
-      updateItemInList({ title: firstLine }, "id", {
-        keyValue: noteId,
-      }),
-    )
-
-    debouncedSave({
-      content: text,
-      content_json: json,
-    })
   }
 
   const handleMediaUpload = async (file: { uri: string; type: string; name: string; size: number }) => {
@@ -170,7 +145,7 @@ export default function NoteScreenDetails() {
   const currentEndDate = note.data?.end_date || ""
 
   return (
-    <View style={{ flex: 1 }} key={noteId}>
+    <View style={{ flex: 1 }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}

@@ -1,5 +1,5 @@
-import { useCallback, useImperativeHandle, useRef } from "react"
-import { StyleSheet, TouchableWithoutFeedback, View } from "react-native"
+import { useCallback, useEffect, useImperativeHandle, useRef } from "react"
+import { StyleSheet, Text, TouchableWithoutFeedback, View } from "react-native"
 
 import { WebView } from "react-native-webview"
 
@@ -20,40 +20,46 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
       triggerEditorAction: (action: EditorAction) => {
         sendMessageToWebView({ kind: "action", payload: action })
       },
+      setEditorContent: (content: EditorContent) => {
+        sendMessageToWebView({ kind: "initialContent", payload: content.json })
+      },
     }
   }, [sendMessageToWebView])
 
   return (
-    <TouchableWithoutFeedback
-      onPress={() => {
-        sendMessageToWebView({ kind: "editor", payload: "focus" })
-      }}
-    >
-      <WebView
-        ref={webViewRef}
-        style={styles.webview}
-        originWhitelist={["*"]}
-        scrollEnabled={false}
-        injectedJavaScript=""
-        onMessage={(event) => {
-          const webViewMessage = JSON.parse(event.nativeEvent.data) as WebViewMessage
-
-          if (webViewMessage.kind === "editorStateUpdate") {
-            setEditorState(webViewMessage.payload as EditorState)
-          } else if (webViewMessage.kind === "editorContentUpdate") {
-            setEditorContent(webViewMessage.payload as EditorContent)
-          } else if (webViewMessage.kind === "editorInitialised") {
-            if (editorContent.json) {
-              sendMessageToWebView({
-                kind: "initialContent",
-                payload: editorContent.json,
-              })
-            }
-          }
+    <>
+      <Text>Test</Text>
+      <TouchableWithoutFeedback
+        onPress={() => {
+          sendMessageToWebView({ kind: "editor", payload: "focus" })
         }}
-        source={editorHtml}
-      />
-    </TouchableWithoutFeedback>
+      >
+        <WebView
+          ref={webViewRef}
+          style={styles.webview}
+          originWhitelist={["*"]}
+          scrollEnabled={false}
+          injectedJavaScript=""
+          onMessage={(event) => {
+            const webViewMessage = JSON.parse(event.nativeEvent.data) as WebViewMessage
+
+            if (webViewMessage.kind === "editorStateUpdate") {
+              setEditorState(webViewMessage.payload as EditorState)
+            } else if (webViewMessage.kind === "editorContentUpdate") {
+              setEditorContent(webViewMessage.payload as EditorContent)
+            } else if (webViewMessage.kind === "editorInitialised") {
+              if (editorContent.json) {
+                sendMessageToWebView({
+                  kind: "initialContent",
+                  payload: editorContent.json,
+                })
+              }
+            }
+          }}
+          source={editorHtml}
+        />
+      </TouchableWithoutFeedback>
+    </>
   )
 }
 
