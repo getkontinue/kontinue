@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useImperativeHandle, useRef } from "react"
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react"
 import { StyleSheet, TouchableWithoutFeedback, useColorScheme } from "react-native"
 
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { WebView } from "react-native-webview"
 
 import type { IncomingMessage, OutgoingMessage } from "./native/main"
@@ -9,11 +10,14 @@ import type { EditorAction, EditorContent, EditorState, RichTextEditorProps } fr
 
 const editorHtml = require("./native/editor-dist/index.html")
 
-export function Editor({ editorContent, setEditorContent, editorState, setEditorState, ref }: RichTextEditorProps) {
+export function Editor({ editorContent, setEditorContent, setEditorState, ref, scrollViewRef }: RichTextEditorProps) {
+  const safeAreaInsets = useSafeAreaInsets()
   const colorScheme = useColorScheme()
 
   const opacity = useSharedValue(0)
   const webViewRef = useRef<WebView>(null)
+
+  const [height, setHeight] = useState<number | undefined>(undefined)
 
   const sendMessageToWebView = useCallback((message: IncomingMessage) => {
     webViewRef?.current?.postMessage(JSON.stringify(message))
@@ -33,6 +37,7 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
   const style = useAnimatedStyle(() => {
     return {
       flex: 1,
+      paddingBottom: safeAreaInsets.bottom,
       opacity: opacity.value,
     }
   })
@@ -55,13 +60,15 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
       >
         <WebView
           ref={webViewRef}
-          style={styles.webview}
+          style={[styles.webview, { height }]}
+          containerStyle={{ flex: height ? 0 : 1, height }}
           originWhitelist={["*"]}
           scrollEnabled={false}
           cacheEnabled={true}
           cacheMode="LOAD_CACHE_ONLY"
           androidLayerType="hardware"
           sharedCookiesEnabled={true}
+          hideKeyboardAccessoryView
           onLoad={() => {
             opacity.value = withTiming(1, { duration: 100, easing: Easing.cubic })
             sendMessageToWebView({
@@ -73,10 +80,21 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
           }}
           onMessage={(event) => {
             const webViewMessage = JSON.parse(event.nativeEvent.data) as OutgoingMessage
+            if (webViewMessage.kind === "editorInitialised") {
+              setHeight(webViewMessage.bodyHeight)
+            }
             if (webViewMessage.kind === "editorStateUpdate") {
               setEditorState(webViewMessage.payload as EditorState)
             } else if (webViewMessage.kind === "editorContentUpdate") {
+              const didIncreaseHeight = webViewMessage.bodyHeight > (height || 0)
+              setHeight(webViewMessage.bodyHeight)
               setEditorContent(webViewMessage.payload as EditorContent)
+              if (didIncreaseHeight) {
+                scrollViewRef.current?.scrollTo({
+                  y: webViewMessage.bodyHeight,
+                  animated: true,
+                })
+              }
             } else if (webViewMessage.kind === "error") {
               console.error("Editor error:", webViewMessage.payload)
             }
@@ -92,7 +110,6 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
 const styles = StyleSheet.create({
   webview: {
     flex: 1,
-    minHeight: 140,
     backgroundColor: "transparent",
   },
 })

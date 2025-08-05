@@ -1,4 +1,5 @@
 import type { RefObject } from "react"
+import type { ScrollView } from "react-native"
 
 import { type Editor, posToDOMRect } from "@tiptap/core"
 
@@ -93,4 +94,5 @@ export type RichTextEditorProps = {
   editorContent: EditorContent
   setEditorContent: (content: EditorContent) => void
   ref: RefObject<EditorRef | null>
+  scrollViewRef: RefObject<ScrollView | null>
 }

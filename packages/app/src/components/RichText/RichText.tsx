@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { StyleSheet, View } from "react-native"
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
+import { useHeaderHeight } from "@react-navigation/elements"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+
+import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
+import { constants } from "@/theme"
+import { select } from "@/util/display"
 import { stableStringify } from "@/util/stableStringify"
 
 import { Editor } from "./Editor"
@@ -14,6 +20,9 @@ interface RichTextProps {
 }
 
 export function RichText({ content, text, onChange }: RichTextProps) {
+  const headerHeight = useHeaderHeight()
+  const safeAreaInsets = useSafeAreaInsets()
+
   const lastHash = useRef<string>(stableStringify(content || {}))
   const currentHash = useRef<string>(stableStringify(content || {}))
 
@@ -28,6 +37,7 @@ export function RichText({ content, text, onChange }: RichTextProps) {
   } as EditorState)
 
   const editorRef = useRef<EditorRef>(null)
+  const scrollViewRef = useRef<ScrollView>(null)
 
   useEffect(() => {
     const newHash = stableStringify(content || {})
@@ -68,21 +78,42 @@ export function RichText({ content, text, onChange }: RichTextProps) {
 
   return (
     <View style={styles.container}>
-      <Toolbar
-        editorState={editorState}
-        onAction={(action) => {
-          editorRef.current?.triggerEditorAction(action)
-        }}
-      />
-      <View style={styles.editor}>
-        <Editor
-          ref={editorRef}
-          editorContent={editorContent}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        // keyboardVerticalOffset={Platform.OS === "ios" ? 60 : 70}
+      >
+        <ScrollView
+          ref={scrollViewRef}
+          style={styles.scrollContainer}
+          contentContainerStyle={{
+            paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
+            paddingBottom: safeAreaInsets.bottom + constants.spacing[3],
+          }}
+          scrollIndicatorInsets={{
+            top: headerHeight + TopTabsHeight,
+          }}
+        >
+          <View style={styles.editor}>
+            <Editor
+              scrollViewRef={scrollViewRef}
+              ref={editorRef}
+              editorContent={editorContent}
+              editorState={editorState}
+              setEditorState={handleStateChange}
+              setEditorContent={handleContentChange}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+      <KeyboardAvoidingView behavior="padding" style={{ position: "static", bottom: 0, left: 0, right: 0 }}>
+        <Toolbar
           editorState={editorState}
-          setEditorState={handleStateChange}
-          setEditorContent={handleContentChange}
+          onAction={(action) => {
+            editorRef.current?.triggerEditorAction(action)
+          }}
         />
-      </View>
+      </KeyboardAvoidingView>
     </View>
   )
 }
@@ -90,8 +121,11 @@ export function RichText({ content, text, onChange }: RichTextProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    width: "100%",
-    height: "100%",
+  },
+  scrollContainer: {
+    flex: 1,
+    paddingVertical: constants.spacing[1],
+    paddingHorizontal: constants.spacing[2],
   },
   editor: {
     flex: 1,

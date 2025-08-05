@@ -30,6 +30,8 @@ function CustomDropIndicator() {
 }
 
 export default function HomeScreen() {
+  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
+
   const scrollableRef = useAnimatedRef<Animated.ScrollView>()
   const headerHeight = useHeaderHeight()
   const tabBarHeight = select({
@@ -55,17 +57,20 @@ export default function HomeScreen() {
     },
   })
 
-  const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(({ item, index }) => {
-    return (
-      <Sortable.Touchable
-        onTap={() => {
-          router.push(`/notes/${item.id}`)
-        }}
-      >
-        <NoteItem key={item.id} note={item} />
-      </Sortable.Touchable>
-    )
-  }, [])
+  const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(
+    ({ item }) => {
+      return (
+        <Sortable.Touchable
+          onTap={() => {
+            router.push(`/notes/${item.id}`)
+          }}
+        >
+          <NoteItem key={item.id} note={item} selected={noteId === item.id} />
+        </Sortable.Touchable>
+      )
+    },
+    [noteId],
+  )
 
   return (
     <View style={styles.container}>
@@ -81,7 +86,6 @@ export default function HomeScreen() {
               mobile: tabBarHeight() + constants.spacing[3],
               desktop: constants.spacing[3],
             }),
-            // paddingHorizontal: constants.spacing[3],
           }}
           scrollIndicatorInsets={{
             top: headerHeight + constants.spacing[3] - 70,
@@ -108,6 +112,7 @@ export default function HomeScreen() {
             dragActivationDelay={125}
             DropIndicatorComponent={CustomDropIndicator}
             showDropIndicator
+            activeItemShadowOpacity={0.2}
             inactiveItemOpacity={1}
             activeItemScale={1}
             enableActiveItemSnap={false}

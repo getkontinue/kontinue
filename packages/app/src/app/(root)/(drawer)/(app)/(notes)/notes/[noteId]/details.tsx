@@ -12,6 +12,7 @@ import { KCheckbox, KInput, KListItem, KListSection, KText } from "@/components/
 import { KDatePicker } from "@/components/ui/KDatePicker"
 import { useDebounceFields } from "@/hooks/useDebounce"
 import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
+import { constants } from "@/theme"
 import { select } from "@/util/display"
 
 type Note = components["schemas"]["NoteResponse"]
@@ -218,20 +219,7 @@ export default function NoteScreenDetails() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
-  },
-  titleContainer: {
-    paddingHorizontal: 4,
-  },
-  titleWrapper: {
-    minHeight: 40,
-    justifyContent: "center",
-  },
-  titleText: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#000000",
-    lineHeight: 34,
+    padding: constants.spacing[4],
   },
   inlineInput: {
     flex: 1,
@@ -244,10 +232,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#6B7280",
     marginLeft: 8,
-  },
-  descriptionContainer: {
-    minHeight: 200,
-    paddingHorizontal: 12,
   },
   mediaContainer: {
     paddingHorizontal: 12,

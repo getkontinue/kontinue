@@ -1,4 +1,13 @@
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
+import {
+  Button,
+  InputAccessoryView,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native"
 
 import { useHeaderHeight } from "@react-navigation/elements"
 import { useLocalSearchParams } from "expo-router"
@@ -14,11 +23,8 @@ import { updateItemInList } from "@/util/array"
 import { select } from "@/util/display"
 
 type Note = components["schemas"]["NoteResponse"]
-type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 export default function NoteScreen() {
-  const headerHeight = useHeaderHeight()
-
   const { noteId } = useLocalSearchParams<{ noteId: string }>()
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
@@ -29,9 +35,6 @@ export default function NoteScreen() {
   })
 
   const notesOptions = $api.queryOptions("get", "/notes")
-  const noteMediaOptions = $api.queryOptions("get", "/notes/{id}/media", {
-    params: { path: { id: noteId } },
-  })
 
   const updateNote = $api.useMutation("put", "/notes/{id}", {
     onMutate: (variables) => {
@@ -48,16 +51,6 @@ export default function NoteScreen() {
     },
     onSettled: () => {
       $api.invalidateQueries(notesOptions)
-    },
-  })
-
-  const generateSignedUploadUrl = $api.useMutation("post", "/notes/{id}/media/signed-upload")
-
-  const finishUpload = $api.useMutation("post", "/uploads/finish/{id}")
-
-  const deleteMedia = $api.useMutation("delete", "/notes/{id}/media/{media_id}", {
-    onSuccess: () => {
-      $api.invalidateQueries(noteMediaOptions)
     },
   })
 
@@ -93,60 +86,6 @@ export default function NoteScreen() {
     })
   }
 
-  const handleMediaUpload = async (file: { uri: string; type: string; name: string; size: number }) => {
-    try {
-      // Step 1: Generate signed upload URL
-      const signedUrlResponse = await generateSignedUploadUrl.mutateAsync({
-        params: { path: { id: noteId } },
-        body: {
-          file_name: file.name,
-          file_type: file.type,
-          file_size: file.size,
-        },
-      })
-
-      // Step 2: Upload file to signed URL
-      const fileResponse = await fetch(file.uri)
-      const fileBlob = await fileResponse.blob()
-
-      const uploadResponse = await fetch(signedUrlResponse.upload_url, {
-        method: signedUrlResponse.method,
-        headers: signedUrlResponse.headers,
-        body: fileBlob,
-      })
-
-      if (!uploadResponse.ok) {
-        const text = await uploadResponse.text()
-        throw new Error(`Upload failed: ${text}`)
-      }
-
-      await finishUpload.mutateAsync({
-        params: { path: { id: signedUrlResponse.media_id } },
-      })
-
-      // Invalidate queries to refresh the media list
-      $api.invalidateQueries(noteMediaOptions)
-    } catch (error) {
-      console.error("Failed to upload media:", error)
-      throw error
-    }
-  }
-
-  const handleMediaDelete = async (mediaId: string) => {
-    try {
-      await deleteMedia.mutateAsync({
-        params: { path: { id: noteId, media_id: mediaId } },
-      })
-    } catch (error) {
-      console.error("Failed to delete media:", error)
-    }
-  }
-
-  const handleMediaPress = (media: NoteMediaResponse) => {
-    // TODO: Implement media preview/download
-    console.log("Media pressed:", media)
-  }
-
   if (note.isLoading) {
     return (
       <View style={styles.container}>
@@ -160,44 +99,20 @@ export default function NoteScreen() {
   const currentEndDate = note.data?.end_date || ""
 
   return (
-    <View style={{ flex: 1 }}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 70}
-      >
-        <ScrollView
-          style={styles.container}
-          contentContainerStyle={{
-            flex: 1,
-            paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
-          }}
-          scrollIndicatorInsets={{
-            top: TopTabsHeight,
-          }}
-        >
-          <View style={styles.descriptionContainer}>
-            <RichText
-              text={note.data?.content ?? ""}
-              content={note.data?.content_json ?? {}}
-              onChange={(state) => {
-                updateContent(state.text, state.json)
-              }}
-            />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+    <View style={styles.container}>
+      <RichText
+        text={note.data?.content ?? ""}
+        content={note.data?.content_json ?? {}}
+        onChange={(state) => {
+          updateContent(state.text, state.json)
+        }}
+      />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    paddingVertical: constants.spacing[1],
-    paddingHorizontal: constants.spacing[2],
-  },
-  descriptionContainer: {
     flex: 1,
   },
 })

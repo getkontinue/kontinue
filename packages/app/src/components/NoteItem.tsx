@@ -12,11 +12,10 @@ import { mapItemIntoList, updateItemInList } from "@/util/array"
 
 type NoteItemProps = {
   note: components["schemas"]["NoteResponse"]
+  selected?: boolean
 }
 
-export const NoteItem = ({ note }: NoteItemProps) => {
-  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
-
+export const NoteItem = ({ note, selected }: NoteItemProps) => {
   const theme = useTheme()
 
   const updateNoteMutation = $api.useMutation("put", `/notes/{id}`, {
@@ -37,7 +36,7 @@ export const NoteItem = ({ note }: NoteItemProps) => {
       style={[
         styles.note,
         {
-          backgroundColor: noteId === note.id ? theme.grayScale[2] : theme.grayScale[0],
+          backgroundColor: selected ? theme.grayScale[2] : theme.grayScale[0],
           transitionProperty: ["backgroundColor"],
           transitionDuration: 1000,
         },

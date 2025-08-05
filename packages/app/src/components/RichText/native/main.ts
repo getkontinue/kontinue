@@ -19,8 +19,9 @@ export type OutgoingMessage =
   | {
       kind: "editorContentUpdate"
       payload: EditorContent
+      bodyHeight: number
     }
-  | { kind: "editorInitialised" }
+  | { kind: "editorInitialised"; bodyHeight: number }
   | { kind: "error"; payload: string }
 
 export type IncomingMessage =
@@ -54,7 +55,7 @@ try {
     extensions: [StarterKit, Image],
     content: (window as any).initialContent || "",
     onCreate: () => {
-      sendMessageFromWebView({ kind: "editorInitialised" })
+      sendMessageFromWebView({ kind: "editorInitialised", bodyHeight: document.body.scrollHeight })
     },
     onSelectionUpdate: ({ editor }) => {
       sendMessageFromWebView({
@@ -66,6 +67,7 @@ try {
       sendMessageFromWebView({
         kind: "editorContentUpdate",
         payload: getEditorContent(editor),
+        bodyHeight: document.body.scrollHeight,
       })
     },
   })
