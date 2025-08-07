@@ -63,7 +63,7 @@ pub struct NoteMediaResponse {
     pub file_name: String,
     pub file_type: String,
     pub mime_type: String,
-    pub status: String,
+    pub status: MediaStatus,
     pub file_url: String,
     pub file_size: i64,
     pub blurhash: Option<String>,

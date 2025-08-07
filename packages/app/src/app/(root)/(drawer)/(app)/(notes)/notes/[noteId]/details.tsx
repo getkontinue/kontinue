@@ -1,12 +1,10 @@
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
 import { useHeaderHeight } from "@react-navigation/elements"
-import { useGlobalSearchParams, useLocalSearchParams } from "expo-router"
+import { useGlobalSearchParams } from "expo-router"
 
 import { $api, queryClient } from "@/api"
 import type { components } from "@/api/openapi"
-import { MediaGallery } from "@/components/MediaGallery"
-import { MediaUpload } from "@/components/MediaUpload"
 import { type PriorityOption, PriorityPicker } from "@/components/PriorityPicker"
 import { KCheckbox, KInput, KListItem, KListSection, KText } from "@/components/ui"
 import { KDatePicker } from "@/components/ui/KDatePicker"
@@ -16,7 +14,6 @@ import { constants } from "@/theme"
 import { select } from "@/util/display"
 
 type Note = components["schemas"]["NoteResponse"]
-type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
 export default function NoteScreenDetails() {
   const headerHeight = useHeaderHeight()
@@ -28,14 +25,8 @@ export default function NoteScreenDetails() {
   const noteOptions = $api.queryOptions("get", "/notes/{id}", {
     params: { path: { id: noteId } },
   })
-  const noteMedia = $api.useQuery("get", "/notes/{id}/media", {
-    params: { path: { id: noteId } },
-  })
 
   const notesOptions = $api.queryOptions("get", "/notes")
-  const noteMediaOptions = $api.queryOptions("get", "/notes/{id}/media", {
-    params: { path: { id: noteId } },
-  })
 
   const updateNote = $api.useMutation("put", "/notes/{id}", {
     onMutate: (variables) => {
@@ -52,16 +43,6 @@ export default function NoteScreenDetails() {
     },
     onSettled: () => {
       $api.invalidateQueries(notesOptions)
-    },
-  })
-
-  const generateSignedUploadUrl = $api.useMutation("post", "/notes/{id}/media/signed-upload")
-
-  const finishUpload = $api.useMutation("post", "/uploads/finish/{id}")
-
-  const deleteMedia = $api.useMutation("delete", "/notes/{id}/media/{media_id}", {
-    onSuccess: () => {
-      $api.invalidateQueries(noteMediaOptions)
     },
   })
 
@@ -84,60 +65,6 @@ export default function NoteScreenDetails() {
     debouncedSave({ [field]: value })
   }
 
-  const handleMediaUpload = async (file: { uri: string; type: string; name: string; size: number }) => {
-    try {
-      // Step 1: Generate signed upload URL
-      const signedUrlResponse = await generateSignedUploadUrl.mutateAsync({
-        params: { path: { id: noteId } },
-        body: {
-          file_name: file.name,
-          file_type: file.type,
-          file_size: file.size,
-        },
-      })
-
-      // Step 2: Upload file to signed URL
-      const fileResponse = await fetch(file.uri)
-      const fileBlob = await fileResponse.blob()
-
-      const uploadResponse = await fetch(signedUrlResponse.upload_url, {
-        method: signedUrlResponse.method,
-        headers: signedUrlResponse.headers,
-        body: fileBlob,
-      })
-
-      if (!uploadResponse.ok) {
-        const text = await uploadResponse.text()
-        throw new Error(`Upload failed: ${text}`)
-      }
-
-      await finishUpload.mutateAsync({
-        params: { path: { id: signedUrlResponse.media_id } },
-      })
-
-      // Invalidate queries to refresh the media list
-      $api.invalidateQueries(noteMediaOptions)
-    } catch (error) {
-      console.error("Failed to upload media:", error)
-      throw error
-    }
-  }
-
-  const handleMediaDelete = async (mediaId: string) => {
-    try {
-      await deleteMedia.mutateAsync({
-        params: { path: { id: noteId, media_id: mediaId } },
-      })
-    } catch (error) {
-      console.error("Failed to delete media:", error)
-    }
-  }
-
-  const handleMediaPress = (media: NoteMediaResponse) => {
-    // TODO: Implement media preview/download
-    console.log("Media pressed:", media)
-  }
-
   if (note.isLoading) {
     return (
       <View style={styles.container}>
@@ -146,7 +73,6 @@ export default function NoteScreenDetails() {
     )
   }
 
-  const currentTitle = note.data?.title || ""
   const currentCompleted = note.data?.completed || false
   const currentEndDate = note.data?.end_date || ""
 
@@ -161,6 +87,7 @@ export default function NoteScreenDetails() {
           style={styles.container}
           contentContainerStyle={{
             flex: 1,
+            gap: constants.spacing[5],
             paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
           }}
         >
@@ -197,19 +124,6 @@ export default function NoteScreenDetails() {
               />
             </KListItem>
           </KListSection>
-
-          <KListSection title="Media">
-            <View style={styles.mediaContainer}>
-              <MediaUpload onUpload={handleMediaUpload} disabled={generateSignedUploadUrl.isPending} />
-              {noteMedia.data && (
-                <MediaGallery
-                  media={noteMedia.data}
-                  onDeleteMedia={handleMediaDelete}
-                  onMediaPress={handleMediaPress}
-                />
-              )}
-            </View>
-          </KListSection>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -232,9 +146,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#6B7280",
     marginLeft: 8,
-  },
-  mediaContainer: {
-    paddingHorizontal: 12,
-    gap: 16,
   },
 })

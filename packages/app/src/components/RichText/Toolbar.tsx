@@ -22,7 +22,7 @@ import Animated, { useSharedValue, withSpring, withTiming } from "react-native-r
 
 import { getLayout, select } from "@/util/display"
 
-import { BlurBackgroundView } from "../BlurBackgroundView/BlurBackgroundView"
+import { BlurBackgroundView } from "../BlurBackgroundView"
 import { KButton, KIcon } from "../ui"
 import type { EditorAction, EditorState } from "./shared"
 

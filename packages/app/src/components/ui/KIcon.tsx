@@ -69,7 +69,7 @@ export function KIcon({ size = "regular", name, style, color, children }: IconPr
   const pxSize = iconSizes[size] || iconSizes.regular
   const theme = useTheme()
 
-  const iconColor = color || theme.grayScale[11]
+  const iconColor = color === "accent" ? theme.accentScale[7] : color || theme.grayScale[11]
 
   if (children) {
     const child = Children.only(children)

@@ -1,5 +1,5 @@
 import { useCallback } from "react"
-import { Platform, StyleSheet, View } from "react-native"
+import { StyleSheet, View } from "react-native"
 
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs"
 import { useHeaderHeight } from "@react-navigation/elements"
@@ -49,7 +49,7 @@ export default function HomeScreen() {
         arrayMove(oldData || [], payload.body.from_index, payload.body.to_index),
       )
     },
-    onSuccess: (data) => {
+    onSuccess: (_data) => {
       $api.invalidateQueries(noteOptions)
     },
     scope: {

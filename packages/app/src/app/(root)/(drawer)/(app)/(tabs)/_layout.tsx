@@ -1,19 +1,18 @@
-import { TouchableOpacity, View } from "react-native"
+import { TouchableOpacity } from "react-native"
 
 import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs"
-import { DrawerActions } from "@react-navigation/native"
-import { Redirect, router, Tabs, useNavigation } from "expo-router"
+import { Redirect, router, Tabs } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-import { $api, queryClient } from "@/api"
+import { $api } from "@/api"
 import type { components } from "@/api/openapi"
-import { BlurBackgroundView } from "@/components/BlurBackgroundView/BlurBackgroundView"
+import { BlurBackgroundView } from "@/components/BlurBackgroundView"
 import { HapticTab } from "@/components/HapticTab"
-import { KButton, KIcon } from "@/components/ui"
+import { KIcon } from "@/components/ui"
 import { useHomeHeaderOptions } from "@/hooks/useHomeHeaderOptions"
 import { useMe } from "@/hooks/useMe"
 import { useRightHeaderOptions } from "@/hooks/useRightDrawerOptions"
-import { constants, useTheme } from "@/theme"
+import { useTheme } from "@/theme"
 import { mapItemIntoList } from "@/util/array"
 import { v4 } from "@/util/uuid"
 
@@ -23,7 +22,6 @@ export const unstable_settings = {
 
 export default function TabLayout() {
   const theme = useTheme()
-  const navigation = useNavigation()
 
   const safeAreaInsets = useSafeAreaInsets()
   const notesOptions = $api.queryOptions("get", "/notes")
@@ -59,19 +57,6 @@ export default function TabLayout() {
     },
   })
 
-  const signOutMutation = $api.useMutation("post", "/users/signout", {
-    onMutate: () => {
-      queryClient.removeQueries({
-        queryKey: ["get", "/users/me"],
-      })
-      queryClient.refetchQueries({
-        queryKey: ["get", "/users/me"],
-      })
-      router.replace("/auth")
-    },
-    onSuccess: () => {},
-  })
-
   const homeHeaderOptions = useHomeHeaderOptions()
   const rightHeaderOptions = useRightHeaderOptions()
 
@@ -82,9 +67,7 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        sceneStyle: {
-          backgroundColor: theme.accentScale[2],
-        },
+        tabBarLabel: () => null,
         tabBarActiveTintColor: theme.accentScale[6],
         tabBarButton: HapticTab,
         headerStatusBarHeight: 0,
@@ -149,6 +132,7 @@ export default function TabLayout() {
         name="(projects)/projects"
         options={{
           title: "Projects",
+
           tabBarIcon: ({ color }) => <KIcon name="box" />,
         }}
       />

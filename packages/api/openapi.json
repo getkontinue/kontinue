@@ -1647,6 +1647,16 @@
           }
         }
       },
+      "MediaStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "uploading",
+          "processing",
+          "completed",
+          "failed"
+        ]
+      },
       "MoveNoteRequest": {
         "type": "object",
         "required": [
@@ -1739,7 +1749,7 @@
             "format": "uuid"
           },
           "status": {
-            "type": "string"
+            "$ref": "#/components/schemas/MediaStatus"
           },
           "thumbnail_url": {
             "type": [

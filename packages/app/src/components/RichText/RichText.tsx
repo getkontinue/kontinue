@@ -89,6 +89,7 @@ export function RichText({ content, text, onChange }: RichTextProps) {
           contentContainerStyle={{
             paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
             paddingBottom: safeAreaInsets.bottom + constants.spacing[3],
+            flex: 1,
           }}
           scrollIndicatorInsets={{
             top: headerHeight + TopTabsHeight,

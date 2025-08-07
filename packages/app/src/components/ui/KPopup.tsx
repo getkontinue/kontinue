@@ -1,5 +1,13 @@
-import { type ReactNode, useState } from "react"
-import { Dimensions, Modal, Pressable, StyleSheet } from "react-native"
+import { createContext, type ReactNode, useContext, useState } from "react"
+import {
+  Dimensions,
+  Modal,
+  Pressable,
+  StyleSheet,
+  TouchableOpacity,
+  type TouchableOpacityProps,
+  View,
+} from "react-native"
 
 import { Gesture, GestureDetector } from "react-native-gesture-handler"
 import Animated, {
@@ -9,24 +17,47 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { constants, useTheme } from "@/theme"
+
+import { KButton, type KButtonProps } from "./KButton"
+import { KText } from "./KText"
+
+const KPopupContext = createContext<{
+  close: () => void
+}>({
+  close: () => {},
+})
 
 type KPopupProps = {
   onOpen?: () => void
   onClose?: () => void
-  trigger: ReactNode
+  trigger?: ReactNode
   disabled?: boolean
   children: ReactNode
   open?: boolean
+  style?: object
+  title?: string
+  description?: string
 }
 
-export function KPopup({ onOpen, onClose, trigger, disabled = false, children, open }: KPopupProps) {
+export function KPopup({
+  onOpen,
+  onClose,
+  trigger,
+  disabled = false,
+  children,
+  open,
+  style,
+  title,
+  description,
+}: KPopupProps) {
   const theme = useTheme()
+  const safeAreaInsets = useSafeAreaInsets()
   const [uncontrolledVisible, setUncontrolledVisible] = useState(false)
   const shouldShowOverlay = open === undefined ? uncontrolledVisible : open
 
-  const [isDragging, setIsDragging] = useState(false)
   const [viewFrame, setViewFrame] = useState<{ width: number; height: number }>({ width: 0, height: 0 })
   const yPosition = useSharedValue(0)
 
@@ -34,7 +65,6 @@ export function KPopup({ onOpen, onClose, trigger, disabled = false, children, o
     .onBegin(() => {})
     .onEnd(() => {
       yPosition.value = withTiming(0, { duration: 200 })
-      setIsDragging(false)
 
       if (yPosition.value > viewFrame.height / 4) {
         setUncontrolledVisible(false)
@@ -42,7 +72,7 @@ export function KPopup({ onOpen, onClose, trigger, disabled = false, children, o
       }
     })
     .onUpdate((event) => {
-      if (isDragging) {
+      if (shouldShowOverlay) {
         const sign = Math.sign(event.translationY)
         const absY = Math.abs(event.translationY)
         // Exponent between 0 and 1 (e.g., 0.6) for a "resistance" feel
@@ -63,23 +93,26 @@ export function KPopup({ onOpen, onClose, trigger, disabled = false, children, o
 
   return (
     <>
-      <Pressable
-        style={[
-          styles.trigger,
-          disabled && {
-            backgroundColor: theme.grayScaleAlpha[5],
-          },
-        ]}
-        onPress={() => {
-          if (!disabled) {
-            setUncontrolledVisible(true)
-            onOpen?.()
-          }
-        }}
-        disabled={disabled}
-      >
-        {trigger}
-      </Pressable>
+      {trigger ? (
+        <Pressable
+          style={[
+            styles.trigger,
+            disabled && {
+              backgroundColor: theme.grayScaleAlpha[5],
+            },
+            style,
+          ]}
+          onPress={() => {
+            if (!disabled) {
+              setUncontrolledVisible(true)
+              onOpen?.()
+            }
+          }}
+          disabled={disabled}
+        >
+          {trigger}
+        </Pressable>
+      ) : null}
       <Modal
         visible={shouldShowOverlay}
         transparent
@@ -89,57 +122,93 @@ export function KPopup({ onOpen, onClose, trigger, disabled = false, children, o
           onClose?.()
         }}
       >
-        <Pressable
-          style={styles.overlay}
-          onPress={() => {
-            setUncontrolledVisible(false)
-            onClose?.()
-          }}
-        >
-          {shouldShowOverlay ? (
-            <GestureDetector gesture={panGesture}>
-              <Animated.View
-                onLayout={(evt) => {
-                  setViewFrame(evt.nativeEvent.layout)
-                }}
-                entering={SlideInDown}
-                exiting={SlideOutDown}
-                style={panStyle}
-              >
-                <Pressable
-                  style={[
-                    styles.popupContainer,
-                    {
-                      backgroundColor: theme.background,
-                    },
-                  ]}
-                  onPress={(e) => e.stopPropagation()}
+        <GestureDetector gesture={panGesture}>
+          <View style={styles.overlay}>
+            <Pressable
+              style={StyleSheet.absoluteFillObject}
+              onPress={() => {
+                setUncontrolledVisible(false)
+                onClose?.()
+              }}
+            />
+            <KPopupContext.Provider
+              value={{
+                close: () => {
+                  setUncontrolledVisible(false)
+                  onClose?.()
+                },
+              }}
+            >
+              {shouldShowOverlay ? (
+                <Animated.View
+                  onLayout={(evt) => {
+                    setViewFrame(evt.nativeEvent.layout)
+                  }}
+                  entering={SlideInDown}
+                  exiting={SlideOutDown}
+                  style={panStyle}
                 >
-                  <Pressable
-                    style={styles.indicator}
-                    onPressIn={() => setIsDragging(true)}
-                    onPressOut={() => {}}
-                    hitSlop={{ top: 16, bottom: 16, left: 200, right: 200 }}
-                  />
-                  {children}
-                </Pressable>
-              </Animated.View>
-            </GestureDetector>
-          ) : null}
-        </Pressable>
+                  <View
+                    style={[
+                      styles.popupContainer,
+                      {
+                        backgroundColor: theme.background,
+                        paddingBottom: Math.max(safeAreaInsets.bottom, constants.spacing[4]),
+                      },
+                    ]}
+                  >
+                    <Pressable style={styles.indicator} />
+                    {title || description ? (
+                      <View style={styles.titleContainer}>
+                        {title ? (
+                          <KText style={[styles.titleContainerTitle, { color: theme.grayScale[11] }]}>{title}</KText>
+                        ) : null}
+                        {description ? (
+                          <KText style={[styles.titleContainerDescription, { color: theme.grayScale[10] }]}>
+                            {description}
+                          </KText>
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {children}
+                  </View>
+                </Animated.View>
+              ) : null}
+            </KPopupContext.Provider>
+          </View>
+        </GestureDetector>
       </Modal>
     </>
+  )
+}
+
+type KPopupCloseProps = {
+  children: ReactNode
+  onPress?: never
+} & TouchableOpacityProps
+
+KPopup.CloseButton = ({ children, ...rest }: KPopupCloseProps) => {
+  const context = useContext(KPopupContext)
+  if (!context) {
+    throw new Error("KPopup.Close must be used within KPopup")
+  }
+
+  return (
+    <TouchableOpacity
+      {...rest}
+      onPress={() => {
+        context.close()
+      }}
+    >
+      {children}
+    </TouchableOpacity>
   )
 }
 
 const { width, height } = Dimensions.get("window")
 
 const styles = StyleSheet.create({
-  trigger: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
+  trigger: {},
   overlay: {
     flex: 1,
     flexDirection: "row",
@@ -160,7 +229,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 3.84,
     elevation: 5,
-    paddingBottom: constants.spacing[8],
   },
   indicator: {
     width: 50,
@@ -168,5 +236,18 @@ const styles = StyleSheet.create({
     backgroundColor: "#ccc",
     borderRadius: 2,
     alignSelf: "center",
+  },
+  titleContainer: {
+    gap: constants.spacing[4],
+  },
+  titleContainerTitle: {
+    fontSize: constants.fontSizes[4],
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  titleContainerDescription: {
+    fontSize: constants.fontSizes[3],
+    textAlign: "center",
+    lineHeight: 20,
   },
 })

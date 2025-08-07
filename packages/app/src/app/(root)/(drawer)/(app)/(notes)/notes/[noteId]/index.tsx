@@ -1,15 +1,5 @@
-import {
-  Button,
-  InputAccessoryView,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native"
+import { StyleSheet, View } from "react-native"
 
-import { useHeaderHeight } from "@react-navigation/elements"
 import { useLocalSearchParams } from "expo-router"
 
 import { $api, queryClient } from "@/api"
@@ -17,10 +7,7 @@ import type { components } from "@/api/openapi"
 import { RichText } from "@/components/RichText/RichText"
 import { KText } from "@/components/ui"
 import { useDebounceFields } from "@/hooks/useDebounce"
-import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
-import { constants } from "@/theme"
 import { updateItemInList } from "@/util/array"
-import { select } from "@/util/display"
 
 type Note = components["schemas"]["NoteResponse"]
 

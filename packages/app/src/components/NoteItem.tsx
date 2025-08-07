@@ -1,6 +1,5 @@
 import { StyleSheet, View } from "react-native"
 
-import { useGlobalSearchParams } from "expo-router"
 import Animated from "react-native-reanimated"
 import Sortable from "react-native-sortables"
 
@@ -37,8 +36,6 @@ export const NoteItem = ({ note, selected }: NoteItemProps) => {
         styles.note,
         {
           backgroundColor: selected ? theme.grayScale[2] : theme.grayScale[0],
-          transitionProperty: ["backgroundColor"],
-          transitionDuration: 1000,
         },
       ]}
     >

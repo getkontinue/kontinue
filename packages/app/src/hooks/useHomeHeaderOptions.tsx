@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
-import { BlurBackgroundView } from "@/components/BlurBackgroundView/BlurBackgroundView"
+import { BlurBackgroundView } from "@/components/BlurBackgroundView"
 import { KButton, KIcon, KInput, KText } from "@/components/ui"
 import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
 import { constants } from "@/theme"

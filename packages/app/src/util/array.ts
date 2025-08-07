@@ -42,6 +42,13 @@ export function updateItemInList<T>(newItem: Record<string, any>, key: keyof T, 
   }
 }
 
+export function removeItemFromList<T>(key: keyof T, value: any) {
+  return <TT extends T>(oldList: TT[] | undefined): TT[] => {
+    if (!oldList) return []
+    return oldList.filter((item) => item[key] !== value)
+  }
+}
+
 /**
  * Move an array item to a different position. Returns a new array with the item moved to the new position.
  * Taken from clauderic/dnd-kit https://github.com/clauderic/dnd-kit/blob/master/packages/sortable/src/utilities/arrayMove.ts

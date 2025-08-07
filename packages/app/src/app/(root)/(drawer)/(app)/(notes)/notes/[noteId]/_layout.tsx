@@ -1,51 +1,27 @@
 import { useCallback, useRef } from "react"
-import { Animated, type LayoutRectangle, Text } from "react-native"
+import { type LayoutRectangle, Text } from "react-native"
 
 import { useHeaderHeight } from "@react-navigation/elements"
 import { MaterialTopTabBar } from "@react-navigation/material-top-tabs"
-import type { LocaleDirection } from "@react-navigation/native"
-import type { Route } from "expo-router"
+import { router, useGlobalSearchParams, useLocalSearchParams } from "expo-router"
 
-import { BlurBackgroundView } from "@/components/BlurBackgroundView/BlurBackgroundView"
+import { BlurBackgroundView } from "@/components/BlurBackgroundView"
 import { TopTabBarIndicator } from "@/components/TopTabBarIndicator"
 import { MaterialTopTabs } from "@/layouts/MaterialTopTabs"
-import { useTheme } from "@/theme"
 import { select } from "@/util/display"
 
 export const unstable_settings = {
   initialRouteName: "index",
 }
 
-const getTranslateX = (
-  position: Animated.AnimatedInterpolation<number>,
-  routes: Route[],
-  getTabWidth: (index: number) => number,
-) => {
-  const inputRange = routes.map((_, i) => i)
-
-  // every index contains widths at all previous indices
-  const outputRange = routes.reduce<number[]>((acc, _, i) => {
-    if (i === 0) return [0]
-    return [...acc, acc[i - 1] + getTabWidth(i - 1)]
-  }, [])
-
-  const translateX = position.interpolate({
-    inputRange,
-    outputRange,
-    extrapolate: "clamp",
-  })
-
-  return Animated.multiply(translateX, 1)
-}
-
 export default function NoteTabLayout() {
-  const theme = useTheme()
+  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
   const headerHeight = useHeaderHeight()
 
   const tabBarLabelFrames = useRef<Record<number, LayoutRectangle | null>>({})
 
   const tabBarLabel = useCallback(
-    (index: number) => (props) => {
+    (index: number) => (props: { focused: boolean; color: string; children: string }) => {
       return (
         <Text
           onLayout={(e) => {
@@ -63,10 +39,23 @@ export default function NoteTabLayout() {
   return (
     <MaterialTopTabs
       tabBar={(props) => {
-        // tabBarBackground is not an original prop of MaterialTopTabBar
-        // The underlying TabBar is patched to add the ability to set a background
-        // @ts-ignore
-        return <MaterialTopTabBar {...props} tabBarBackground={<BlurBackgroundView />} />
+        return (
+          <MaterialTopTabBar
+            {...props}
+            jumpTo={(key) => {
+              const page = key.split("-")[0]
+              if (page === "index") {
+                router.push(`/notes/${noteId}`)
+              } else {
+                router.push(`/notes/${noteId}/${page}`)
+              }
+            }}
+            // tabBarBackground is not an original prop of MaterialTopTabBar
+            // The underlying TabBar is patched to add the ability to set a background
+            // @ts-ignore
+            tabBarBackground={<BlurBackgroundView />}
+          />
+        )
       }}
       screenOptions={{
         swipeEnabled: select({

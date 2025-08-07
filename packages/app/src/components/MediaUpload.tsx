@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { type ReactNode, useState } from "react"
 import { StyleSheet, View } from "react-native"
 
 import * as DocumentPicker from "expo-document-picker"
@@ -9,10 +9,10 @@ import { KButton, KIcon, KListItem, KListSection, KPopup, KText } from "@/compon
 
 interface MediaUploadProps {
   onUpload: (file: { uri: string; type: string; name: string; size: number }) => Promise<void>
-  disabled?: boolean
+  children: ReactNode
 }
 
-export function MediaUpload({ onUpload, disabled = false }: MediaUploadProps) {
+export function MediaUpload({ onUpload, children }: MediaUploadProps) {
   const [isUploading, setIsUploading] = useState(false)
   const [popupOpen, setPopupOpen] = useState(false)
   const [permissionPopupOpen, setPermissionPopupOpen] = useState(false)
@@ -140,19 +140,12 @@ export function MediaUpload({ onUpload, disabled = false }: MediaUploadProps) {
         open={popupOpen}
         onOpen={() => setPopupOpen(true)}
         onClose={() => setPopupOpen(false)}
-        trigger={
-          <KButton
-            variant="outline"
-            disabled={disabled || isUploading}
-            loading={isUploading}
-            onPress={() => setPopupOpen(true)}
-          >
-            <KIcon name="plus" size="slot" />
-            <KText>Add Media</KText>
-          </KButton>
-        }
+        trigger={children}
+        style={{ flex: 1 }}
+        title="Upload media"
+        description="Select an option to upload media"
       >
-        <KListSection title="Type of media to upload">
+        <KListSection>
           <KListItem onPress={() => handleOptionSelect("camera")}>
             <View style={styles.row}>
               <KIcon size="slot">
@@ -180,7 +173,7 @@ export function MediaUpload({ onUpload, disabled = false }: MediaUploadProps) {
         </KListSection>
       </KPopup>
 
-      <KPopup open={permissionPopupOpen} onClose={() => setPermissionPopupOpen(false)} trigger={<View />}>
+      <KPopup open={permissionPopupOpen} onClose={() => setPermissionPopupOpen(false)}>
         <KListSection title="Permission needed">
           <View style={styles.messageContainer}>
             <KText>{permissionMessage}</KText>
@@ -191,7 +184,7 @@ export function MediaUpload({ onUpload, disabled = false }: MediaUploadProps) {
         </KListSection>
       </KPopup>
 
-      <KPopup open={errorPopupOpen} onClose={() => setErrorPopupOpen(false)} trigger={<View />}>
+      <KPopup open={errorPopupOpen} onClose={() => setErrorPopupOpen(false)}>
         <View style={styles.messageContainer}>
           <KText>{errorMessage}</KText>
         </View>
@@ -205,7 +198,7 @@ export function MediaUpload({ onUpload, disabled = false }: MediaUploadProps) {
 
 const styles = StyleSheet.create({
   container: {
-    alignItems: "flex-start",
+    display: "contents",
   },
   row: {
     flexDirection: "row",

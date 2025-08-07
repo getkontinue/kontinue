@@ -111,7 +111,7 @@ const getVariants = (variant: Variant, theme: Theme): ButtonVariant => {
         },
         text: {
           default: {
-            color: theme.grayScale[11],
+            color: theme.accentScale[9],
           },
           disabled: {
             color: theme.grayScaleAlpha[9],
@@ -146,7 +146,7 @@ const getVariants = (variant: Variant, theme: Theme): ButtonVariant => {
   }
 }
 
-export interface ButtonProps extends PressableProps {
+export interface KButtonProps extends PressableProps {
   children: React.ReactNode
   variant?: Variant
   loading?: boolean
@@ -154,6 +154,7 @@ export interface ButtonProps extends PressableProps {
   size?: "regular" | "slot"
   align?: "center" | "left" | "right"
   ref?: ForwardedRef<View>
+  icon?: boolean
 }
 
 export function KButton({
@@ -165,8 +166,9 @@ export function KButton({
   disabled,
   loading,
   align,
+  icon,
   ...props
-}: ButtonProps) {
+}: KButtonProps) {
   const theme = useTheme()
   const v = useMemo(() => getVariants(variant, theme), [variant, theme])
 
@@ -186,8 +188,9 @@ export function KButton({
       height: size === "slot" ? constants.spacing[6] : constants.spacing[7],
       justifyContent: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
       opacity: loading ? 0.5 : 1,
+      paddingHorizontal: icon ? 0 : constants.spacing[2],
     }),
-    [size, align, loading],
+    [size, align, loading, icon],
   )
 
   const baseStyle = useMemo(() => {

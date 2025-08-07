@@ -1,21 +1,30 @@
-import { ScrollView, StyleSheet, View } from "react-native"
+import { StyleSheet, TouchableOpacity, View } from "react-native"
 
 import { useHeaderHeight } from "@react-navigation/elements"
-import { useLocalSearchParams } from "expo-router"
+import { Image } from "expo-image"
+import { router, useGlobalSearchParams } from "expo-router"
 
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
-import { KText } from "@/components/ui"
+import { Grid } from "@/components/Grid"
+import { MediaUpload } from "@/components/MediaUpload"
+import { KIcon } from "@/components/ui"
 import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
-import { constants } from "@/theme"
+import { constants, useTheme } from "@/theme"
 import { select } from "@/util/display"
 
 type NoteMediaResponse = components["schemas"]["NoteMediaResponse"]
 
-export default function MediaScreen() {
-  const headerHeight = useHeaderHeight()
-  const { noteId } = useLocalSearchParams<{ noteId: string }>()
+const numColumns = select({ mobile: 3, desktop: 5 })
 
+export default function MediaScreen() {
+  const theme = useTheme()
+  const headerHeight = useHeaderHeight()
+  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
+
+  const noteMedia = $api.useQuery("get", "/notes/{id}/media", {
+    params: { path: { id: noteId } },
+  })
   const noteMediaOptions = $api.queryOptions("get", "/notes/{id}/media", {
     params: { path: { id: noteId } },
   })
@@ -84,17 +93,59 @@ export default function MediaScreen() {
     console.log("Media pressed:", media)
   }
 
+  const images: Array<
+    | (NoteMediaResponse & {
+        isAddMedia?: never
+      })
+    | {
+        isAddMedia: true
+      }
+  > = noteMedia.data?.filter((m) => m.file_type === "image") as NoteMediaResponse[]
+
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{
-          flex: 1,
-          paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
-        }}
-      >
-        <KText>Media Screen</KText>
-      </ScrollView>
+      <View style={styles.container}>
+        {noteMedia.data && (
+          <Grid
+            contentContainerStyle={{
+              paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
+            }}
+            gap={constants.spacing[1]}
+            numColumns={numColumns}
+            data={images?.concat({
+              isAddMedia: true,
+            })}
+            renderItem={({ item }) => {
+              if (item.isAddMedia) {
+                return (
+                  <MediaUpload onUpload={handleMediaUpload}>
+                    <View
+                      style={[
+                        styles.addingMedia,
+                        {
+                          borderColor: theme.grayScale[6],
+                        },
+                      ]}
+                    >
+                      <KIcon name="plus circle" size="regular" color={theme.grayScale[6]} />
+                    </View>
+                  </MediaUpload>
+                )
+              }
+              return (
+                <TouchableOpacity
+                  onPress={() => {
+                    router.push(`/media/${noteId}/${item.id}`)
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  <Image source={{ uri: item.thumbnail_url || item.file_url }} style={{ flex: 1 }} contentFit="cover" />
+                </TouchableOpacity>
+              )
+            }}
+          />
+        )}
+      </View>
     </View>
   )
 }
@@ -102,6 +153,14 @@ export default function MediaScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: constants.spacing[4],
+    padding: constants.spacing[2],
+  },
+  addingMedia: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    margin: constants.spacing[3],
+    borderWidth: 1,
+    borderRadius: constants.radii[6],
   },
 })

@@ -35,11 +35,9 @@ export function MediaGallery({ media, onDeleteMedia, onMediaPress }: MediaGaller
       {images.length > 0 && (
         <View style={styles.section}>
           <KText style={[styles.sectionTitle, { color: theme.grayScale[9] }]}>Images ({images.length})</KText>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imagesContainer}>
-            {images.map((mediaItem) => (
-              <MediaAttachment key={mediaItem.id} media={mediaItem} onDelete={onDeleteMedia} onPress={onMediaPress} />
-            ))}
-          </ScrollView>
+          {images.map((mediaItem) => (
+            <MediaAttachment key={mediaItem.id} media={mediaItem} onDelete={onDeleteMedia} onPress={onMediaPress} />
+          ))}
         </View>
       )}
 
