@@ -1,10 +1,11 @@
 import { StyleSheet, TouchableOpacity, View } from "react-native"
 
 import { useHeaderHeight } from "@react-navigation/elements"
+import * as FileSystem from "expo-file-system"
 import { Image } from "expo-image"
 import { router, useGlobalSearchParams } from "expo-router"
 
-import { $api } from "@/api"
+import { $api, baseUrl } from "@/api"
 import type { components } from "@/api/openapi"
 import { Grid } from "@/components/Grid"
 import { MediaUpload } from "@/components/MediaUpload"
@@ -32,6 +33,7 @@ export default function MediaScreen() {
   const generateSignedUploadUrl = $api.useMutation("post", "/notes/{id}/media/signed-upload")
 
   const finishUpload = $api.useMutation("post", "/uploads/finish/{id}")
+  const failUpload = $api.useMutation("post", "/uploads/fail/{id}")
 
   const deleteMedia = $api.useMutation("delete", "/notes/{id}/media/{media_id}", {
     onSuccess: () => {
@@ -40,8 +42,8 @@ export default function MediaScreen() {
   })
 
   const handleMediaUpload = async (file: { uri: string; type: string; name: string; size: number }) => {
+    let mediaId: string = ""
     try {
-      // Step 1: Generate signed upload URL
       const signedUrlResponse = await generateSignedUploadUrl.mutateAsync({
         params: { path: { id: noteId } },
         body: {
@@ -50,20 +52,23 @@ export default function MediaScreen() {
           file_size: file.size,
         },
       })
+      mediaId = signedUrlResponse.media_id
 
-      // Step 2: Upload file to signed URL
-      const fileResponse = await fetch(file.uri)
-      const fileBlob = await fileResponse.blob()
+      // To deal with local device development we need to replace the literal url with what we have currently configured in the app
+      let signedUrl = signedUrlResponse.upload_url
+      if (__DEV__) {
+        signedUrl = signedUrl.replace("http://localhost:3000", baseUrl)
+      }
 
-      const uploadResponse = await fetch(signedUrlResponse.upload_url, {
-        method: signedUrlResponse.method,
+      const uploadResponse = await FileSystem.uploadAsync(signedUrl, file.uri, {
+        httpMethod: signedUrlResponse.method as FileSystem.FileSystemAcceptedUploadHttpMethod,
         headers: signedUrlResponse.headers,
-        body: fileBlob,
+        uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+        mimeType: file.type,
       })
 
-      if (!uploadResponse.ok) {
-        const text = await uploadResponse.text()
-        throw new Error(`Upload failed: ${text}`)
+      if (uploadResponse.status !== 200) {
+        throw new Error(`Upload failed: ${uploadResponse.body}`)
       }
 
       await finishUpload.mutateAsync({
@@ -73,6 +78,13 @@ export default function MediaScreen() {
       // Invalidate queries to refresh the media list
       $api.invalidateQueries(noteMediaOptions)
     } catch (error) {
+      try {
+        if (mediaId) {
+          await failUpload.mutateAsync({
+            params: { path: { id: mediaId } },
+          })
+        }
+      } catch {}
       console.error("Failed to upload media:", error)
       throw error
     }

@@ -14,6 +14,7 @@ use crate::{
 
 pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
+        .routes(routes!(list_projects))
         .routes(routes!(create_project))
         .routes(routes!(get_project))
         .routes(routes!(update_project))
@@ -43,6 +44,45 @@ pub struct ProjectCreateRequest {
     pub title: String,
     pub description: String,
     pub color: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/",
+    tag = "Project", 
+    description = "List all projects in the current workspace.",
+    responses(
+        (status = 200, body = Vec<ProjectResponse>, description = "List of projects in the workspace")
+    )
+)]
+async fn list_projects(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+) -> Result<Json<Vec<ProjectResponse>>, AppError> {
+    let mut db = state.db.get().await.unwrap();
+    
+    let rows = db
+        .query(
+            "SELECT id, wid, title, description, color, created_at, updated_at FROM projects WHERE wid = $1 ORDER BY created_at ASC",
+            &[&user.wid],
+        )
+        .await
+        .map_err(|_| AppError::InternalServerError("Failed to fetch projects"))?;
+
+    let projects: Vec<ProjectResponse> = rows
+        .iter()
+        .map(|row| ProjectResponse {
+            id: row.get_uuid("id").unwrap(),
+            wid: row.get_uuid("wid").unwrap(),
+            title: row.get_string("title").unwrap(),
+            description: row.get_string("description").unwrap(),
+            color: row.get_string("color").unwrap(),
+            created_at: row.get("created_at"),
+            updated_at: row.get("updated_at"),
+        })
+        .collect();
+
+    Ok(Json(projects))
 }
 
 #[utoipa::path(

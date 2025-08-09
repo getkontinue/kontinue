@@ -85,7 +85,7 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
       }
     } catch (error) {
       console.error("Error taking photo:", error)
-      setErrorMessage("Failed to take photo")
+      setErrorMessage("Failed to upload photo")
       setErrorPopupOpen(true)
     } finally {
       setIsUploading(false)
@@ -173,23 +173,25 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
         </KListSection>
       </KPopup>
 
-      <KPopup open={permissionPopupOpen} onClose={() => setPermissionPopupOpen(false)}>
-        <KListSection title="Permission needed">
-          <View style={styles.messageContainer}>
-            <KText>{permissionMessage}</KText>
-          </View>
-          <KButton onPress={() => setPermissionPopupOpen(false)}>
-            <KText>OK</KText>
-          </KButton>
-        </KListSection>
+      <KPopup
+        open={permissionPopupOpen}
+        onClose={() => setPermissionPopupOpen(false)}
+        title="Permission needed"
+        description={permissionMessage}
+      >
+        <KButton onPress={() => setPermissionPopupOpen(false)}>
+          <KText>Understood</KText>
+        </KButton>
       </KPopup>
 
-      <KPopup open={errorPopupOpen} onClose={() => setErrorPopupOpen(false)}>
-        <View style={styles.messageContainer}>
-          <KText>{errorMessage}</KText>
-        </View>
+      <KPopup
+        open={errorPopupOpen}
+        onClose={() => setErrorPopupOpen(false)}
+        title="An error occurred"
+        description={errorMessage}
+      >
         <KButton onPress={() => setErrorPopupOpen(false)}>
-          <KText>OK</KText>
+          <KText>Understood</KText>
         </KButton>
       </KPopup>
     </View>

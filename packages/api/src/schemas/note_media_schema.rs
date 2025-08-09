@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::schemas::{Schema, create_table};
 
 #[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
-#[postgres(name = "media_status", rename_all = "lowercase")]
+#[postgres(name = "media_status", rename_all = "snake_case")]
 pub enum MediaStatus {
     #[serde(rename = "pending")]
     Pending,

@@ -71,6 +71,40 @@
         }
       }
     },
+    "/notes/search": {
+      "post": {
+        "tags": [
+          "Note"
+        ],
+        "description": "Search notes by content using regex pattern in the current workspace.",
+        "operationId": "search_notes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchNotesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "List of matching notes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoteResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notes/{id}": {
       "get": {
         "tags": [
@@ -599,7 +633,82 @@
         }
       }
     },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Notification"
+        ],
+        "description": "List all notifications for the current user in the workspace.",
+        "operationId": "list_notifications",
+        "responses": {
+          "200": {
+            "description": "List of notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/{id}/seen": {
+      "put": {
+        "tags": [
+          "Notification"
+        ],
+        "description": "Mark a notification as seen.",
+        "operationId": "mark_notification_seen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Notification ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notification marked as seen"
+          },
+          "404": {
+            "description": "Notification not found"
+          }
+        }
+      }
+    },
     "/projects": {
+      "get": {
+        "tags": [
+          "Project"
+        ],
+        "description": "List all projects in the current workspace.",
+        "operationId": "list_projects",
+        "responses": {
+          "200": {
+            "description": "List of projects in the workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "Project"
@@ -972,6 +1081,38 @@
           },
           "500": {
             "description": "Internal server error"
+          }
+        }
+      }
+    },
+    "/uploads/fail/{id}": {
+      "post": {
+        "tags": [
+          "Upload"
+        ],
+        "description": "Indicate that the upload has failed for a media file.",
+        "operationId": "fail_upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "File upload failed"
+          },
+          "400": {
+            "description": "Invalid token or file data"
+          },
+          "401": {
+            "description": "Invalid or expired token"
           }
         }
       }
@@ -1823,6 +1964,13 @@
           "priority": {
             "$ref": "#/components/schemas/NotePriority"
           },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "start_date": {
             "type": [
               "string",
@@ -1884,6 +2032,67 @@
               "string",
               "null"
             ],
+            "format": "date-time"
+          }
+        }
+      },
+      "NotificationResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "recipient_id",
+          "subject",
+          "content",
+          "notification_type",
+          "sent",
+          "seen",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {},
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notification_type": {
+            "type": "string"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recipient_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seen": {
+            "type": "boolean"
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
             "format": "date-time"
           }
         }
@@ -2096,6 +2305,17 @@
           "related_note_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "SearchNotesRequest": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string"
           }
         }
       },

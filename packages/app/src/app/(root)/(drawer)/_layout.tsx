@@ -15,7 +15,7 @@ export default function DrawerLayout() {
     <>
       <Drawer
         screenOptions={{
-          headerShown: true,
+          headerShown: false,
           drawerType: "slide",
         }}
         drawerContent={DrawerContent}
@@ -23,9 +23,22 @@ export default function DrawerLayout() {
         <Drawer.Screen
           name="(app)"
           options={{
-            headerShown: false,
             drawerLabel: "Home",
             title: "overview",
+          }}
+        />
+        <Drawer.Screen
+          name="(app)/search"
+          options={{
+            drawerLabel: "Search",
+            title: "Search",
+          }}
+        />
+        <Drawer.Screen
+          name="(app)/workspaces"
+          options={{
+            drawerLabel: "Workspaces",
+            title: "Workspaces",
           }}
         />
       </Drawer>

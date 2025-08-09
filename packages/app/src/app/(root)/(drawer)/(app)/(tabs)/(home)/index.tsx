@@ -1,4 +1,4 @@
-import { useCallback } from "react"
+import { useCallback, useState } from "react"
 import { StyleSheet, View } from "react-native"
 
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs"
@@ -10,6 +10,7 @@ import Sortable, { type SortableGridRenderItem } from "react-native-sortables"
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
 import { NoteItem } from "@/components/NoteItem"
+import { KInput } from "@/components/ui"
 import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
 import { constants, useTheme } from "@/theme"
 import { arrayMove } from "@/util/array"
@@ -31,6 +32,7 @@ function CustomDropIndicator() {
 
 export default function HomeScreen() {
   const { noteId } = useGlobalSearchParams<{ noteId: string }>()
+  const [searchQuery, setSearchQuery] = useState("")
 
   const scrollableRef = useAnimatedRef<Animated.ScrollView>()
   const headerHeight = useHeaderHeight()
@@ -41,6 +43,20 @@ export default function HomeScreen() {
   })
   const noteQuery = $api.useQuery("get", "/notes")
   const noteOptions = $api.queryOptions("get", "/notes")
+
+  const searchNotesQuery = $api.useQuery(
+    "post",
+    "/notes/search",
+    {
+      body: { query: searchQuery },
+      queryKey: ["searchNotes", searchQuery],
+    },
+    {
+      enabled: searchQuery.length > 0,
+    },
+  )
+
+  const displayedNotes = searchQuery.length > 0 ? searchNotesQuery.data || [] : noteQuery.data || []
 
   const moveNoteMutation = $api.useMutation("post", "/notes/{id}/move", {
     onMutate: (payload) => {
@@ -58,6 +74,21 @@ export default function HomeScreen() {
   })
 
   const renderItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(
+    ({ item }) => {
+      return (
+        <Sortable.Touchable
+          onTap={() => {
+            router.push(`/notes/${item.id}`)
+          }}
+        >
+          <NoteItem key={item.id} note={item} selected={noteId === item.id} />
+        </Sortable.Touchable>
+      )
+    },
+    [noteId],
+  )
+
+  const renderSearchItem = useCallback<SortableGridRenderItem<components["schemas"]["NoteResponse"]>>(
     ({ item }) => {
       return (
         <Sortable.Touchable
@@ -93,31 +124,44 @@ export default function HomeScreen() {
             bottom: tabBarHeight() + constants.spacing[3] - TopTabsHeight,
           }}
         >
+          <View style={styles.searchContainer}>
+            <KInput
+              placeholder="Search notes..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              style={styles.searchInput}
+            />
+          </View>
           <Sortable.Grid
             columns={1}
-            data={noteQuery.data || []}
-            renderItem={renderItem}
-            onDragEnd={(params) => {
-              if (params.fromIndex === params.toIndex) return
-              moveNoteMutation.mutate({
-                params: { path: { id: params.key } },
-                body: {
-                  to_index: params.toIndex,
-                  from_index: params.fromIndex,
-                },
-              })
-            }}
+            data={displayedNotes}
+            renderItem={searchQuery.length > 0 ? renderSearchItem : renderItem}
+            onDragEnd={
+              searchQuery.length > 0
+                ? undefined
+                : (params) => {
+                    if (params.fromIndex === params.toIndex) return
+                    moveNoteMutation.mutate({
+                      params: { path: { id: params.key } },
+                      body: {
+                        to_index: params.toIndex,
+                        from_index: params.fromIndex,
+                      },
+                    })
+                  }
+            }
             dropAnimationDuration={250}
             rowGap={1}
-            dragActivationDelay={125}
+            dragActivationDelay={searchQuery.length > 0 ? undefined : 125}
             DropIndicatorComponent={CustomDropIndicator}
-            showDropIndicator
+            showDropIndicator={searchQuery.length === 0}
             activeItemShadowOpacity={0.2}
             inactiveItemOpacity={1}
             activeItemScale={1}
             enableActiveItemSnap={false}
             dragActivationFailOffset={75}
             scrollableRef={scrollableRef}
+            sortEnabled={!searchQuery.length}
           />
         </Animated.ScrollView>
       </View>
@@ -129,7 +173,13 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-
+  searchContainer: {
+    padding: constants.spacing[4],
+    paddingTop: constants.spacing[3],
+  },
+  searchInput: {
+    marginBottom: 0,
+  },
   noteContainer: {
     flex: 1,
     flexDirection: "column",

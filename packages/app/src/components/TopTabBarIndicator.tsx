@@ -138,7 +138,7 @@ export function TopTabBarIndicator<T extends Route>({
 
   const styleList: StyleProp<ViewStyle> = []
 
-  const translateY = -8
+  const translateY = -9
 
   // scaleX doesn't work properly on chrome and opera for linux and android
   if (Platform.OS === "web") {
@@ -165,6 +165,5 @@ const styles = StyleSheet.create({
     bottom: 0,
     end: 0,
     height: 3,
-    borderRadius: 3,
   },
 })

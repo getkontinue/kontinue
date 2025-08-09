@@ -1,4 +1,4 @@
-import { Alert, Platform, View } from "react-native"
+import { Alert, Platform, StyleSheet, View } from "react-native"
 
 import { router, Stack, useGlobalSearchParams } from "expo-router"
 import { EllipsisIcon, TrashIcon } from "lucide-react-native"
@@ -7,7 +7,7 @@ import { $api } from "@/api"
 import { BlurBackgroundView } from "@/components/BlurBackgroundView"
 import { KButton, KIcon, KListItem, KListSection, KPopup, KText } from "@/components/ui"
 import { useHomeHeaderOptions } from "@/hooks/useHomeHeaderOptions"
-import { useRightHeaderOptions } from "@/hooks/useRightDrawerOptions"
+import { useRightHeaderOptions } from "@/hooks/useRightHeaderOptions"
 import { constants, useTheme } from "@/theme"
 import { removeItemFromList } from "@/util/array"
 import { select } from "@/util/display"
@@ -133,9 +133,21 @@ export default function AppLayout() {
         contentStyle: {
           backgroundColor: theme.grayScale[1],
         },
+        headerBackTitle: "Back",
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="search"
+        options={{
+          headerShown: true,
+          title: "Search",
+          headerTransparent: true,
+          headerBackground: () => <BlurBackgroundView />,
+          // @ts-ignore
+          headerStyle: StyleSheet.absoluteFill,
+        }}
+      />
       <Stack.Screen name="first-workspace" options={{ headerShown: false }} />
       <Stack.Screen
         name="(notes)"

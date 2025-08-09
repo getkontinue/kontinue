@@ -11,14 +11,14 @@ const SlotContext = createContext<ReactNode | null>(null)
 
 type InputVariant = {
   view: {
-    default: ViewStyle
-    focused: ViewStyle
-    disabled: ViewStyle
+    default: Partial<ViewStyle>
+    focused: Partial<ViewStyle>
+    disabled: Partial<ViewStyle>
   }
   text: {
-    default: TextStyle
-    focused?: TextStyle
-    disabled?: TextStyle
+    default: Partial<TextStyle>
+    focused?: Partial<TextStyle>
+    disabled?: Partial<TextStyle>
   }
 }
 
@@ -161,14 +161,19 @@ function InputBase({ ref, children, variant = "primary", size = "regular", style
       onFocus={() => setIsFocused(true)}
       onBlur={() => setIsFocused(false)}
       editable={!disabled}
-      style={{
-        width: "100%",
-        height: "100%",
-        flex: 1,
-        borderWidth: 0,
-        outlineWidth: 0,
-        ...v.text[state],
-      }}
+      style={[
+        {
+          width: "100%",
+          height: "100%",
+          flex: 1,
+          borderWidth: 0,
+          outlineWidth: 0,
+        },
+        v.text[state],
+        {
+          color: v.text[state]?.color || v.text.default.color || theme.grayScale[10],
+        },
+      ]}
       numberOfLines={1}
       {...props}
     />

@@ -3,7 +3,11 @@
     "allow": [
       "Bash(grep:*)",
       "Bash(bun run lint:*)",
-      "Bash(bun run:*)"
+      "Bash(bun run:*)",
+      "Bash(cargo check:*)",
+      "Bash(npx tsc:*)",
+      "Bash(timeout:*)",
+      "Bash(KONTINUE_debug___CLEAR_DATABASE=true timeout 5 cargo run --quiet)"
     ],
     "deny": []
   }

@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useState } from "react"
+import { cloneElement, createContext, type ReactNode, useContext, useState } from "react"
 import {
   Dimensions,
   Modal,
@@ -66,7 +66,7 @@ export function KPopup({
     .onEnd(() => {
       yPosition.value = withTiming(0, { duration: 200 })
 
-      if (yPosition.value > viewFrame.height / 4) {
+      if (yPosition.value > viewFrame.height / 5) {
         setUncontrolledVisible(false)
         onClose?.()
       }
@@ -110,7 +110,15 @@ export function KPopup({
           }}
           disabled={disabled}
         >
-          {trigger}
+          {/** @ts-ignore */}
+          {cloneElement(trigger, {
+            onPress: () => {
+              if (!disabled) {
+                setUncontrolledVisible(true)
+                onOpen?.()
+              }
+            },
+          })}
         </Pressable>
       ) : null}
       <Modal

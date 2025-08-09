@@ -22,6 +22,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/notes/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Search notes by content using regex pattern in the current workspace. */
+        post: operations["search_notes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes/{id}": {
         parameters: {
             query?: never;
@@ -211,7 +228,24 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/projects": {
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List all notifications for the current user in the workspace. */
+        get: operations["list_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{id}/seen": {
         parameters: {
             query?: never;
             header?: never;
@@ -219,6 +253,24 @@ export type paths = {
             cookie?: never;
         };
         get?: never;
+        /** @description Mark a notification as seen. */
+        put: operations["mark_notification_seen"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List all projects in the current workspace. */
+        get: operations["list_projects"];
         put?: never;
         /** @description Create a new project in a workspace. Only owner, admin, or projectManager can create. Automatically creates a default lane. */
         post: operations["create_project"];
@@ -311,6 +363,23 @@ export type paths = {
         get: operations["download_file"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/fail/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Indicate that the upload has failed for a media file. */
+        post: operations["fail_upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -562,6 +631,8 @@ export type components = {
             color?: string | null;
             name?: string | null;
         };
+        /** @enum {string} */
+        MediaStatus: "pending" | "uploading" | "processing" | "completed" | "failed";
         MoveNoteRequest: {
             /** Format: int32 */
             from_index: number;
@@ -589,7 +660,7 @@ export type components = {
             mime_type: string;
             /** Format: uuid */
             note_id: string;
-            status: string;
+            status: components["schemas"]["MediaStatus"];
             thumbnail_url?: string | null;
             /** Format: date-time */
             updated_at: string;
@@ -610,6 +681,8 @@ export type components = {
             note_order: number;
             note_type: components["schemas"]["NoteType"];
             priority: components["schemas"]["NotePriority"];
+            /** Format: uuid */
+            project_id?: string | null;
             /** Format: date-time */
             start_date?: string | null;
             title: string;
@@ -622,13 +695,32 @@ export type components = {
         NoteType: "note" | "task";
         NoteUpdateRequest: {
             completed?: boolean | null;
-            description?: string | null;
-            description_json?: unknown;
+            content?: string | null;
+            content_json?: unknown;
             /** Format: date-time */
             end_date?: string | null;
             priority?: string | null;
             /** Format: date-time */
             start_date?: string | null;
+        };
+        NotificationResponse: {
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+            data?: unknown;
+            /** Format: uuid */
+            id: string;
+            notification_type: string;
+            path?: string | null;
+            /** Format: uuid */
+            recipient_id: string;
+            seen: boolean;
+            sent: boolean;
+            /** Format: date-time */
+            sent_at?: string | null;
+            subject: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         ProjectCreateRequest: {
             color: string;
@@ -693,6 +785,9 @@ export type components = {
         RelationRequest: {
             /** Format: uuid */
             related_note_id: string;
+        };
+        SearchNotesRequest: {
+            query: string;
         };
         SignedUploadUrlResponse: {
             headers: {
@@ -841,6 +936,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    search_notes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchNotesRequest"];
+            };
+        };
+        responses: {
+            /** @description List of matching notes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteResponse"][];
+                };
             };
         };
     };
@@ -1310,6 +1429,74 @@ export interface operations {
             };
         };
     };
+    list_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of notifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"][];
+                };
+            };
+        };
+    };
+    mark_notification_seen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification marked as seen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notification not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_projects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of projects in the workspace */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectResponse"][];
+                };
+            };
+        };
+    };
     create_project: {
         parameters: {
             query?: never;
@@ -1660,6 +1847,41 @@ export interface operations {
             };
             /** @description Internal server error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fail_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Media ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File upload failed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid token or file data */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or expired token */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

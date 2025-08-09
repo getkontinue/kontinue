@@ -268,7 +268,7 @@ pub fn create_storage_driver(settings: &Config) -> Result<StorageDriver, Storage
                 .unwrap_or_else(|_| "./uploads".to_string());
             let base_url = settings
                 .get_string("storage.local.url")
-                .unwrap_or_else(|_| "http://localhost:3000".to_string());
+                .unwrap_or_else(|_| "http://192.168.1.205:3000".to_string());
 
             Ok(StorageDriver::Local(LocalStorageDriver::new(
                 PathBuf::from(base_path),

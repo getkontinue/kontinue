@@ -78,18 +78,14 @@ export function RichText({ content, text, onChange }: RichTextProps) {
 
   return (
     <View style={styles.container}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        // keyboardVerticalOffset={Platform.OS === "ios" ? 60 : 70}
-      >
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView
           ref={scrollViewRef}
           style={styles.scrollContainer}
           contentContainerStyle={{
             paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
             paddingBottom: safeAreaInsets.bottom + constants.spacing[3],
-            flex: 1,
+            // flex: 1,
           }}
           scrollIndicatorInsets={{
             top: headerHeight + TopTabsHeight,

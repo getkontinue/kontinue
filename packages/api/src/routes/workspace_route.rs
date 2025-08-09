@@ -56,25 +56,24 @@ async fn get_workspaces(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
 ) -> Result<Json<Vec<WorkspaceResponse>>, AppError> {
+    let roles = user.roles.keys().cloned().collect::<Vec<_>>();
+
     let db = state.db.get().await.unwrap();
     let rows = db
         .query(
-            "SELECT id, name, created_at, updated_at FROM workspaces WHERE user_id = $1",
-            &[&user.id],
+            "SELECT id, name, created_at, updated_at FROM workspaces WHERE id = ANY($1)",
+            &[&roles],
         )
         .await
         .map_err(|e| {
             tracing::error!("Failed to query workspaces: {e}");
             AppError::InternalServerError("Failed to query workspaces")
         })?;
+
     let mut workspaces = Vec::new();
     for row in rows {
-        let id = row.get_uuid("id").map_err(|_| {
-            tracing::error!("Failed to get workspace ID");
-            AppError::InternalServerError("Failed to get workspace ID")
-        })?;
         workspaces.push(WorkspaceResponse {
-            id,
+            id: row.get("id"),
             name: row.get("name"),
             created_at: row.get("created_at"),
             updated_at: row.get("updated_at"),

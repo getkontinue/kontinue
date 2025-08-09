@@ -1,5 +1,5 @@
-import { useEffect } from "react"
-import { Dimensions, Platform, ScrollView, StyleSheet, View } from "react-native"
+import { useEffect, useState } from "react"
+import { Dimensions, Keyboard, Platform, ScrollView, StyleSheet, View } from "react-native"
 
 import {
   BoldIcon,
@@ -36,7 +36,6 @@ type ToolbarButtonProps = {
 }
 
 function ToolbarButton({ onPress, isActive, disabled, children }: ToolbarButtonProps) {
-  console.log(isActive)
   return (
     <KButton variant={isActive ? "ghost" : "ghost"} size="slot" onPress={onPress} disabled={disabled}>
       {children}
@@ -56,6 +55,22 @@ export function Toolbar({ editorState, onAction }: ToolbarProps) {
 
   const positionX = useSharedValue(0)
   const positionY = useSharedValue(0)
+
+  const [keyboardVisible, setKeyboardVisible] = useState(false)
+
+  useEffect(() => {
+    const keyboardDidShowListener = Keyboard.addListener("keyboardWillShow", () => {
+      setKeyboardVisible(true)
+    })
+    const keyboardDidHideListener = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardVisible(false)
+    })
+
+    return () => {
+      keyboardDidShowListener.remove()
+      keyboardDidHideListener.remove()
+    }
+  }, [])
 
   useEffect(() => {
     toolbarAnimation.value = withSpring(editorState.isSelectionEmpty ? 0 : 1, {
@@ -78,7 +93,11 @@ export function Toolbar({ editorState, onAction }: ToolbarProps) {
     positionY.value = withTiming(editorState.cursorPosition.y - 60, { duration: 100 })
   }, [editorState.cursorPosition, positionX, positionY, layout])
 
-  if (editorState.isSelectionEmpty) {
+  if (Platform.OS === "web" && editorState.isSelectionEmpty) {
+    return null
+  }
+
+  if (Platform.OS !== "web" && !keyboardVisible) {
     return null
   }
 
@@ -88,11 +107,13 @@ export function Toolbar({ editorState, onAction }: ToolbarProps) {
         mobile: [{ height: 42, gap: 4, paddingHorizontal: 8 }],
         desktop: [
           styles.toolbar,
-          {
-            transform: [{ translateX: "-50%" }, { translateY: positionY }, { scale: toolbarAnimation }],
-            left: positionX,
-            opacity: toolbarAnimation,
-          },
+          Platform.OS === "web"
+            ? {
+                transform: [{ translateX: "-50%" }, { translateY: positionY }, { scale: toolbarAnimation }],
+                left: positionX,
+                opacity: toolbarAnimation,
+              }
+            : null,
         ],
       })}
     >

@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::schemas::{Schema, create_table};
 
 #[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
-#[postgres(name = "note_type", rename_all = "lowercase")]
+#[postgres(name = "note_type", rename_all = "snake_case")]
 pub enum NoteType {
     #[serde(rename = "note")]
     Note,
@@ -16,7 +16,7 @@ pub enum NoteType {
 }
 
 #[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
-#[postgres(name = "note_priority", rename_all = "lowercase")]
+#[postgres(name = "note_priority", rename_all = "snake_case")]
 pub enum NotePriority {
     #[serde(rename = "lowest")]
     Lowest,

@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister"
 import { MutationCache, QueryClient } from "@tanstack/react-query"
 import type { AsyncStorage as RQAsyncStorage } from "@tanstack/react-query-persist-client"
+import Constants from "expo-constants"
 import createFetchClient, { type Client, type FetchResponse } from "openapi-fetch"
 import createClient, { type OpenapiQueryClient, type QueryOptionsFunction } from "openapi-react-query"
 
@@ -15,6 +16,10 @@ type Paths = paths
 type ValidMethodsForPath<P extends keyof Paths> = {
   [K in keyof Paths[P]]: Paths[P][K] extends undefined ? never : K
 }[keyof Paths[P]]
+
+const manifestUrl = Constants.expoConfig?.hostUri
+const manifestUrlHost = manifestUrl ? new URL(`http://${manifestUrl}`).hostname : null
+const devHostUri = `http://${manifestUrlHost || "localhost"}:3000`
 
 export function invalidateQueries<QO extends QueryOptionsFn<Paths>, RQO extends ReturnType<QO>>(opt: RQO): void {
   queryClient.invalidateQueries({
@@ -39,7 +44,11 @@ export type API = OpenapiQueryClient<Paths> & {
   setQueryData: typeof setQueryData
 }
 
-export let baseUrl: string = process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000"
+export let baseUrl: string = Platform.select({
+  web: process.env.EXPO_PUBLIC_API_URL || devHostUri,
+  default: __DEV__ ? devHostUri : process.env.EXPO_PUBLIC_API_URL || devHostUri,
+})
+
 export let fetchClient: Client<Paths, `${string}/${string}`>
 export let $api: API
 

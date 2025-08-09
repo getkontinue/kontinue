@@ -17,12 +17,15 @@ use crate::{
     middlewares::{self, auth::SessionUser},
     row_ext::RowExt,
     schemas::{NoteMediaResponse, NotePriority, NoteType},
-    utils::{errors::AppError, storage::SignedUploadUrlResponse},
+    utils::{
+        errors::AppError, notifications::create_notification, storage::SignedUploadUrlResponse,
+    },
 };
 
 pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
         .routes(routes!(list_notes))
+        .routes(routes!(search_notes))
         .routes(routes!(get_note))
         .routes(routes!(create_note))
         .routes(routes!(update_note))
@@ -55,6 +58,7 @@ pub struct NoteResponse {
     pub end_date: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    pub project_id: Option<Uuid>,
 }
 
 #[utoipa::path(
@@ -72,7 +76,11 @@ async fn list_notes(
 
     let rows = db
         .query(
-            "SELECT * FROM notes WHERE wid = $1 ORDER BY note_order ASC",
+            "SELECT n.*, pn.project_id 
+             FROM notes n 
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
+             WHERE n.wid = $1 
+             ORDER BY n.note_order ASC",
             &[&user.wid],
         )
         .await
@@ -96,6 +104,64 @@ async fn list_notes(
             end_date: row.get("end_date"),
             created_at: row.get("created_at"),
             updated_at: row.get("updated_at"),
+            project_id: row.get("project_id"),
+        });
+    }
+    Ok(Json(notes))
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct SearchNotesRequest {
+    pub query: String,
+}
+
+#[utoipa::path(
+    post,
+    path = "/search",
+    tag = "Note",
+    description = "Search notes by content using regex pattern in the current workspace.",
+    request_body = SearchNotesRequest,
+    responses((status = 200, body = [NoteResponse], description = "List of matching notes"))
+)]
+async fn search_notes(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Json(payload): Json<SearchNotesRequest>,
+) -> Result<Json<Vec<NoteResponse>>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    let rows = db
+        .query(
+            "SELECT n.*, pn.project_id 
+             FROM notes n 
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
+             WHERE n.wid = $1 AND (n.title ~* $2 OR n.content ~* $2) 
+             ORDER BY n.note_order ASC",
+            &[&user.wid, &payload.query],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to search notes: {e}");
+            AppError::InternalServerError("Failed to search notes")
+        })?;
+
+    let mut notes = Vec::with_capacity(rows.len());
+    for row in rows {
+        notes.push(NoteResponse {
+            id: row.get("id"),
+            wid: user.wid,
+            title: row.get("title"),
+            note_type: row.get("note_type"),
+            note_order: row.get("note_order"),
+            content: row.get("content"),
+            content_json: row.get("content_json"),
+            completed: row.get("completed"),
+            priority: row.get("priority"),
+            start_date: row.get("start_date"),
+            end_date: row.get("end_date"),
+            created_at: row.get("created_at"),
+            updated_at: row.get("updated_at"),
+            project_id: row.get("project_id"),
         });
     }
     Ok(Json(notes))
@@ -118,7 +184,10 @@ async fn get_note(
 
     let row = db
         .query_one(
-            "SELECT * FROM notes WHERE id = $1 AND wid = $2",
+            "SELECT n.*, pn.project_id 
+             FROM notes n 
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
+             WHERE n.id = $1 AND n.wid = $2",
             &[&id, &user.wid],
         )
         .await
@@ -141,6 +210,7 @@ async fn get_note(
         end_date: row.get("end_date"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
+        project_id: row.get("project_id"),
     }))
 }
 
@@ -245,6 +315,55 @@ async fn create_note(
         AppError::InternalServerError("Failed to commit transaction")
     })?;
 
+    // Create notifications for other workspace members
+    let workspace_members = state
+        .db
+        .get()
+        .await
+        .unwrap()
+        .query(
+            "SELECT DISTINCT u.id, u.name FROM users u 
+             JOIN user_roles ur ON u.id = ur.user_id 
+             WHERE ur.wid = $1 AND u.id != $2",
+            &[&user.wid, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get workspace members: {e}");
+            // Don't fail the request if notification creation fails
+        });
+
+    if let Ok(members) = workspace_members {
+        for member_row in members {
+            let recipient_id: Uuid = member_row.get("id");
+            let recipient_name: String = member_row.get("name");
+
+            let subject = format!("{} created a new note", user.name);
+            let content = format!("New note '{}' was created by {}", payload.title, user.name);
+            let notification_type = "note_created".to_string();
+            let path = Some(format!("/notes/{}", note_id));
+
+            if let Err(e) = create_notification(
+                &state.db,
+                user.wid,
+                recipient_id,
+                subject,
+                content,
+                notification_type,
+                path,
+                None,
+            )
+            .await
+            {
+                tracing::warn!(
+                    "Failed to create notification for user {}: {:?}",
+                    recipient_name,
+                    e
+                );
+            }
+        }
+    }
+
     Ok(Json(NoteResponse {
         id: note_id,
         wid: user.wid,
@@ -255,6 +374,7 @@ async fn create_note(
         note_type: row.get("note_type"),
         completed: row.get("completed"),
         priority: row.get("priority"),
+        project_id: payload.project_id,
         start_date: row.get("start_date"),
         end_date: row.get("end_date"),
         created_at: row.get("created_at"),
@@ -374,10 +494,78 @@ async fn update_note(
     );
     params.push(&id);
     params.push(&user.wid);
-    let row = db.query_one(&query, &params).await.map_err(|e| {
+    let _update_result = db.query_one(&query, &params).await.map_err(|e| {
         tracing::error!("Failed to update note: {e}");
         AppError::InternalServerError("Failed to update note")
     })?;
+
+    // Get the updated note with project information
+    let row = db
+        .query_one(
+            "SELECT n.*, pn.project_id 
+             FROM notes n 
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
+             WHERE n.id = $1 AND n.wid = $2",
+            &[&id, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get updated note: {e}");
+            AppError::InternalServerError("Failed to get updated note")
+        })?;
+
+    // Create notifications if note was marked as completed
+    if let Some(completed) = &payload.completed {
+        if *completed {
+            let workspace_members = db
+                .query(
+                    "SELECT DISTINCT u.id, u.name FROM users u 
+                     JOIN user_roles ur ON u.id = ur.user_id 
+                     WHERE ur.wid = $1 AND u.id != $2",
+                    &[&user.wid, &user.id],
+                )
+                .await
+                .map_err(|e| {
+                    tracing::error!("Failed to get workspace members: {e}");
+                    // Don't fail the request if notification creation fails
+                });
+
+            if let Ok(members) = workspace_members {
+                let note_title: String = row.get("title");
+                for member_row in members {
+                    let recipient_id: Uuid = member_row.get("id");
+                    let recipient_name: String = member_row.get("name");
+
+                    let subject = format!("{} completed a note", user.name);
+                    let content = format!(
+                        "Note '{}' was marked as completed by {}",
+                        note_title, user.name
+                    );
+                    let notification_type = "note_completed".to_string();
+                    let path = Some(format!("/notes/{}", id));
+
+                    if let Err(e) = create_notification(
+                        &state.db,
+                        user.wid,
+                        recipient_id,
+                        subject,
+                        content,
+                        notification_type,
+                        path,
+                        None,
+                    )
+                    .await
+                    {
+                        tracing::warn!(
+                            "Failed to create completion notification for user {}: {:?}",
+                            recipient_name,
+                            e
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     Ok(Json(NoteResponse {
         id,
@@ -393,6 +581,7 @@ async fn update_note(
         note_order: row.get("note_order"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
+        project_id: row.get("project_id"),
     }))
 }
 

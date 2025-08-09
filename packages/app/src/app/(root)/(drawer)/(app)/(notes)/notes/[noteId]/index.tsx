@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native"
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native"
 
 import { useLocalSearchParams } from "expo-router"
 
@@ -86,15 +86,13 @@ export default function NoteScreen() {
   const currentEndDate = note.data?.end_date || ""
 
   return (
-    <View style={styles.container}>
-      <RichText
-        text={note.data?.content ?? ""}
-        content={note.data?.content_json ?? {}}
-        onChange={(state) => {
-          updateContent(state.text, state.json)
-        }}
-      />
-    </View>
+    <RichText
+      text={note.data?.content ?? ""}
+      content={note.data?.content_json ?? {}}
+      onChange={(state) => {
+        updateContent(state.text, state.json)
+      }}
+    />
   )
 }
 

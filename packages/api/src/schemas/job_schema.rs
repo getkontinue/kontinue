@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::schemas::{Schema, create_table};
 
 #[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
-#[postgres(name = "job_status", rename_all = "lowercase")]
+#[postgres(name = "job_status", rename_all = "snake_case")]
 pub enum JobStatus {
     #[serde(rename = "pending")]
     Pending,
@@ -18,22 +18,19 @@ pub enum JobStatus {
     Failed,
 }
 
-impl JobStatus {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            JobStatus::Pending => "pending",
-            JobStatus::Running => "running",
-            JobStatus::Completed => "completed",
-            JobStatus::Failed => "failed",
-        }
-    }
-}
-
 #[derive(Debug, Clone, FromSql, ToSql, Serialize, Deserialize, utoipa::ToSchema)]
-#[postgres(name = "job_type", rename_all = "lowercase")]
+#[postgres(name = "job_type", rename_all = "snake_case")]
 pub enum JobType {
     #[serde(rename = "generate_thumbnail")]
     GenerateThumbnail,
+}
+
+impl JobType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            JobType::GenerateThumbnail => "generate_thumbnail",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]

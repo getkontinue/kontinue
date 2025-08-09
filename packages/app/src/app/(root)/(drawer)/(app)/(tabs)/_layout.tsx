@@ -11,7 +11,7 @@ import { HapticTab } from "@/components/HapticTab"
 import { KIcon } from "@/components/ui"
 import { useHomeHeaderOptions } from "@/hooks/useHomeHeaderOptions"
 import { useMe } from "@/hooks/useMe"
-import { useRightHeaderOptions } from "@/hooks/useRightDrawerOptions"
+import { useRightHeaderOptions } from "@/hooks/useRightHeaderOptions"
 import { useTheme } from "@/theme"
 import { mapItemIntoList } from "@/util/array"
 import { v4 } from "@/util/uuid"
@@ -41,6 +41,7 @@ export default function TabLayout() {
         updated_at: new Date().toISOString(),
         priority: "default",
         note_order: 0,
+        project_id: payload.body.project_id || null,
         end_date: null,
         start_date: null,
       }
@@ -90,6 +91,7 @@ export default function TabLayout() {
         headerRightContainerStyle: {
           paddingTop: safeAreaInsets.top,
         },
+        animation: "shift",
         ...rightHeaderOptions,
       }}
       safeAreaInsets={{ bottom: 0 }}
@@ -129,11 +131,17 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="(projects)/projects"
+        name="(projects)"
         options={{
           title: "Projects",
-
           tabBarIcon: ({ color }) => <KIcon name="box" />,
+        }}
+      />
+      <Tabs.Screen
+        name="(notifications)"
+        options={{
+          title: "Notifications",
+          tabBarIcon: ({ color }) => <KIcon name="bell" />,
         }}
       />
     </Tabs>

@@ -1,5 +1,6 @@
-mod project_route;
 mod note_route;
+mod notification_route;
+mod project_route;
 mod upload_route;
 mod user_route;
 mod workspace_route;
@@ -22,4 +23,8 @@ pub mod projects {
 
 pub mod uploads {
     pub use super::upload_route::*;
+}
+
+pub mod notifications {
+    pub use super::notification_route::*;
 }

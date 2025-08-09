@@ -125,19 +125,19 @@ impl JobWorker {
 
         loop {
             // Check for shutdown signal with timeout
-            match tokio::time::timeout(Duration::from_millis(100), self.shutdown_receiver.recv()).await {
-                Ok(shutdown_result) => {
-                    match shutdown_result {
-                        Ok(_) => {
-                            info!("Job worker {} received shutdown signal", self.id);
-                            break;
-                        }
-                        Err(_) => {
-                            info!("Job worker {} shutdown channel closed", self.id);
-                            break;
-                        }
+            match tokio::time::timeout(Duration::from_millis(100), self.shutdown_receiver.recv())
+                .await
+            {
+                Ok(shutdown_result) => match shutdown_result {
+                    Ok(_) => {
+                        info!("Job worker {} received shutdown signal", self.id);
+                        break;
                     }
-                }
+                    Err(_) => {
+                        info!("Job worker {} shutdown channel closed", self.id);
+                        break;
+                    }
+                },
                 Err(_) => {
                     // Timeout occurred, no shutdown signal received, do work
                     self.work_loop().await;
@@ -154,7 +154,10 @@ impl JobWorker {
         // Look for pending jobs
         match self.get_next_job().await {
             Ok(Some((job_id, wid, job_type, entity_id, job_data))) => {
-                info!("Worker {} processing job {}: {}", self.id, job_id, job_type);
+                info!(
+                    "Worker {} processing job {}: {:?}",
+                    self.id, job_id, job_type
+                );
 
                 // Mark job as running
                 if let Err(e) = self
@@ -212,7 +215,7 @@ impl JobWorker {
 
     async fn get_next_job(
         &self,
-    ) -> Result<Option<(Uuid, Uuid, String, Uuid, serde_json::Value)>, String> {
+    ) -> Result<Option<(Uuid, Uuid, JobType, Uuid, serde_json::Value)>, String> {
         let db = self
             .db_pool
             .get()
@@ -274,7 +277,7 @@ impl JobWorker {
             "UPDATE jobs SET status = $1, result = $2, error_message = $3 WHERE id = $4"
         };
 
-        db.execute(query, &[&status.as_str(), &result, &error_message, &job_id])
+        db.execute(query, &[&status, &result, &error_message, &job_id])
             .await
             .map_err(|e| format!("Failed to update job status: {e}"))?;
 
@@ -284,12 +287,12 @@ impl JobWorker {
     async fn process_job(
         &self,
         wid: Uuid,
-        job_type: &str,
+        job_type: &JobType,
         entity_id: Uuid,
         job_data: &serde_json::Value,
     ) -> Result<serde_json::Value, String> {
         match job_type {
-            "generate_thumbnail" => {
+            JobType::GenerateThumbnail => {
                 let data: MediaJobData = serde_json::from_value(job_data.clone())
                     .map_err(|e| format!("Invalid job data: {e}"))?;
 
@@ -305,7 +308,7 @@ impl JobWorker {
 
                 Ok(serde_json::json!({"thumbnail_generated": true}))
             }
-            _ => Err(format!("Unknown job type: {job_type}")),
+            _ => Err(format!("Unknown job type: {:?}", job_type)),
         }
     }
 }

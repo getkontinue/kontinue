@@ -1,7 +1,7 @@
 import { View } from "react-native"
 
 import { DrawerActions } from "@react-navigation/native"
-import { type Stack, useNavigation } from "expo-router"
+import { router, type Stack, useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { KButton, KIcon } from "@/components/ui"
@@ -21,7 +21,12 @@ export function useRightHeaderOptions() {
     },
     headerRight: () => (
       <View style={{ marginRight: constants.spacing[2], flexDirection: "row", gap: constants.spacing[1] }}>
-        <KButton variant="ghost">
+        <KButton
+          variant="ghost"
+          onPress={() => {
+            router.push("/search")
+          }}
+        >
           <KIcon name="search" size="slot" />
         </KButton>
         <KButton

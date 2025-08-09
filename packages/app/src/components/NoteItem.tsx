@@ -35,7 +35,7 @@ export const NoteItem = ({ note, selected }: NoteItemProps) => {
       style={[
         styles.note,
         {
-          backgroundColor: selected ? theme.grayScale[2] : theme.grayScale[0],
+          backgroundColor: selected ? theme.grayScale[2] : "transparent",
         },
       ]}
     >

@@ -23,7 +23,7 @@ mod routes;
 mod schemas;
 mod utils;
 
-use crate::routes::{notes, projects, uploads, users, workspaces};
+use crate::routes::{notes, notifications, projects, uploads, users, workspaces};
 use crate::utils::database::DatabaseManager;
 use crate::utils::job_queue::JobQueue;
 use crate::utils::storage::{StorageDriver, create_storage_driver};
@@ -101,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let server_host = settings
         .get_string("server.host")
-        .unwrap_or_else(|_| "127.0.0.1".to_string());
+        .unwrap_or_else(|_| "0.0.0.0".to_string());
     let server_port = settings.get_int("server.port").unwrap_or(3000);
     let ip: IpAddr = server_host.parse().unwrap();
     let addr = SocketAddr::new(ip, server_port as u16);
@@ -140,6 +140,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nest("/workspaces", workspaces::get_routes(&state))
         .nest("/projects", projects::get_routes(&state))
         .nest("/notes", notes::get_routes(&state))
+        .nest("/notifications", notifications::get_routes(&state))
         .nest("/uploads", uploads::get_upload_routes(&state))
         .layer(ClientIpSource::ConnectInfo.into_extension())
         .layer(CompressionLayer::new())

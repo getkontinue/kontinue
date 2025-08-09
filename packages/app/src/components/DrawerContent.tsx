@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, View } from "react-native"
 
 import type { DrawerContentComponentProps } from "@react-navigation/drawer"
 import { DrawerContentScrollView, DrawerItem } from "@react-navigation/drawer"
+import { DrawerActions } from "@react-navigation/native"
 import { router } from "expo-router"
 import { LogOutIcon } from "lucide-react-native"
 import { useTranslation } from "react-i18next"
@@ -38,20 +39,50 @@ export function DrawerContent(props: DrawerContentComponentProps) {
       <DrawerContentScrollView {...props} style={{ flex: 1 }}>
         <DrawerItem
           label="Home"
-          onPress={() => props.navigation.navigate("(app)")}
-          icon={({ focused, color, size }) => <KIcon name="home" />}
+          onPress={() => {
+            router.push("/(root)/(drawer)/(app)/(tabs)/(home)")
+            props.navigation.dispatch(DrawerActions.closeDrawer())
+          }}
+          icon={({ focused, color, size }) => <KIcon name="home" size="slot" />}
+        />
+        <DrawerItem
+          label="Projects"
+          onPress={() => {
+            router.push("/(root)/(drawer)/(app)/(tabs)/(projects)/projects")
+            props.navigation.dispatch(DrawerActions.closeDrawer())
+          }}
+          icon={({ focused, color, size }) => <KIcon name="box" size="slot" />}
+        />
+        <DrawerItem
+          label="Search"
+          onPress={() => {
+            router.push("/search")
+            props.navigation.dispatch(DrawerActions.closeDrawer())
+          }}
+          icon={({ focused, color, size }) => <KIcon name="search" size="slot" />}
+        />
+        <DrawerItem
+          label="Workspaces"
+          onPress={() => {
+            router.push("/workspaces")
+            props.navigation.dispatch(DrawerActions.closeDrawer())
+          }}
+          icon={({ focused, color, size }) => <KIcon name="server" size="slot" />}
         />
       </DrawerContentScrollView>
 
-      <View style={[styles.footer, { paddingBottom: safeAreaInsets.bottom + constants.spacing[4] }]}>
+      <View style={[styles.footer, { paddingBottom: safeAreaInsets.bottom }]}>
         <KPopup
           trigger={
-            <View style={styles.item}>
-              <KIcon size="slot">
-                <LogOutIcon />
-              </KIcon>
-              <KText style={[styles.signoutText, { color: theme.grayScale[10] }]}>{t("auth.sign-out")}</KText>
-            </View>
+            <DrawerItem
+              label={t("auth.sign-out")}
+              onPress={() => {}}
+              icon={({ focused, color, size }) => (
+                <KIcon size="slot">
+                  <LogOutIcon />
+                </KIcon>
+              )}
+            />
           }
         >
           <View style={styles.confirmationContainer}>
@@ -80,20 +111,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  item: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: constants.spacing[2],
-  },
   footer: {
     borderTopWidth: 1,
     borderTopColor: "#e1e1e1",
     paddingHorizontal: constants.spacing[4],
-    paddingTop: constants.spacing[4],
-  },
-  signoutText: {
-    fontSize: constants.fontSizes[3],
-    fontWeight: "500",
+    paddingTop: constants.spacing[1],
   },
   confirmationContainer: {
     gap: constants.spacing[4],

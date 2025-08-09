@@ -32,6 +32,7 @@ pub fn get_upload_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
         .merge(
             OpenApiRouter::new()
                 .routes(routes!(finish_upload))
+                .routes(routes!(fail_upload))
                 .routes(routes!(download_file))
                 .route_layer(from_fn_with_state(state.clone(), middlewares::auth)),
         )
@@ -146,6 +147,38 @@ async fn finish_upload(
             tracing::warn!("Failed to create thumbnail job: {}", e);
         }
     }
+
+    Ok(Json(()))
+}
+
+#[utoipa::path(
+    post,
+    path = "/fail/{id}",
+    tag = "Upload",
+    params(("id" = Uuid, Path, description = "Media ID")),
+    description = "Indicate that the upload has failed for a media file.",
+    responses(
+        (status = 201, description = "File upload failed"),
+        (status = 400, description = "Invalid token or file data"),
+        (status = 401, description = "Invalid or expired token")
+    )
+)]
+async fn fail_upload(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<()>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    db.execute(
+        "DELETE FROM note_media WHERE id = $1 AND wid = $2",
+        &[&id, &user.wid],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to delete media: {:?}", e);
+        AppError::InternalServerError("Failed to delete media")
+    })?;
 
     Ok(Json(()))
 }
