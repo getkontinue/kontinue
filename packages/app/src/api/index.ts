@@ -2,7 +2,7 @@ import { Platform } from "react-native"
 
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister"
-import { MutationCache, QueryClient } from "@tanstack/react-query"
+import { type InfiniteData, MutationCache, QueryClient } from "@tanstack/react-query"
 import type { AsyncStorage as RQAsyncStorage } from "@tanstack/react-query-persist-client"
 import Constants from "expo-constants"
 import createFetchClient, { type Client, type FetchResponse } from "openapi-fetch"
@@ -38,16 +38,29 @@ export function setQueryData<
 >(opt: RQO, data: D | ((oldData: D) => D)) {
   queryClient.setQueryData(opt.queryKey, data)
 }
+export function setInfiniteQueryData<
+  QO extends QueryOptionsFn<Paths>,
+  RQO extends ReturnType<QO>,
+  M extends RQO["queryKey"][0],
+  P extends RQO["queryKey"][1],
+  D extends Paths[P][M] extends { responses: { "200": { content: { "application/json": infer R } } } } ? R : never,
+>(opt: RQO, data: InfiniteData<D> | ((oldData: InfiniteData<D>) => InfiniteData<D>)) {
+  // const infiniteQueryKey = [opt.queryKey[0], opt.queryKey[1]] as const
+  queryClient.setQueryData(opt.queryKey, data)
+}
 
 export type API = OpenapiQueryClient<Paths> & {
   invalidateQueries: typeof invalidateQueries
   setQueryData: typeof setQueryData
+  setInfiniteQueryData: typeof setInfiniteQueryData
 }
 
-export let baseUrl: string = Platform.select({
+export const cloudUrl = Platform.select({
   web: process.env.EXPO_PUBLIC_API_URL || devHostUri,
   default: __DEV__ ? devHostUri : process.env.EXPO_PUBLIC_API_URL || devHostUri,
 })
+
+export let baseUrl: string = cloudUrl
 
 export let fetchClient: Client<Paths, `${string}/${string}`>
 export let $api: API
@@ -62,13 +75,25 @@ export function updateBaseUrl(url: string) {
   $api = createClient(fetchClient) as API
   $api.invalidateQueries = invalidateQueries
   $api.setQueryData = setQueryData
+  $api.setInfiniteQueryData = setInfiniteQueryData
 
   const useOrigMutation = $api.useMutation
 
   // Inject the method and path into the mutation payload itself, this is later extracted but allows us to define a single default mutation to resum previous mutations.
   // @ts-ignore
   $api.useMutation = (method, path, options) => {
-    const result = useOrigMutation(method, path, options)
+    // By injecting a default scope we ensure that all mutations of the same scope are executed in order
+    // Most of the time this will be desirable for ALL mutations
+    const scopedOptions = {
+      ...(options || {}),
+      scope: {
+        ...(options?.scope || {}),
+        id: options?.scope?.id || "ordered",
+      },
+    }
+
+    // @ts-ignore
+    const result = useOrigMutation(method, path, scopedOptions)
     const origMutate = result.mutate
     result.mutate = (payload, options) => {
       const newPayload = {

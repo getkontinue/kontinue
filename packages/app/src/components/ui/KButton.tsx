@@ -170,7 +170,7 @@ export function KButton({
   ...props
 }: KButtonProps) {
   const theme = useTheme()
-  const v = useMemo(() => getVariants(variant, theme), [variant, theme])
+  const v = getVariants(variant, theme)
 
   const [isHovered, setIsHovered] = useState(false)
   const [isPressed, setIsPressed] = useState(false)
@@ -182,28 +182,27 @@ export function KButton({
     return "default"
   }, [disabled, isPressed, isHovered])
 
-  const dynamic: StyleProps = useMemo(
-    () => ({
-      minHeight: size === "slot" ? constants.spacing[6] : constants.spacing[7],
-      height: size === "slot" ? constants.spacing[6] : constants.spacing[7],
-      justifyContent: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
-      opacity: loading ? 0.5 : 1,
-      paddingHorizontal: icon ? 0 : constants.spacing[2],
-    }),
-    [size, align, loading, icon],
-  )
+  const dynamic: StyleProps = {
+    minHeight: size === "slot" ? constants.spacing[6] : constants.spacing[7],
+    height: size === "slot" ? constants.spacing[6] : constants.spacing[7],
+    justifyContent: align === "left" ? "flex-start" : align === "right" ? "flex-end" : "center",
+    opacity: loading ? 0.5 : 1,
+    paddingHorizontal: icon ? 0 : constants.spacing[2],
+  }
 
-  const baseStyle = useMemo(() => {
-    return {
-      ...styles.base,
-      ...dynamic,
-      ...(style || {}),
-    }
-  }, [dynamic, style])
+  const baseStyle = {
+    ...styles.base,
+    ...dynamic,
+    ...(style || {}),
+  }
 
   return (
     <TextContext.Provider
-      value={{ style: [styles.text, v.text[state] || v.text.default], numberOfLines: 1, ellipsizeMode: "tail" }}
+      value={{
+        style: StyleSheet.flatten([styles.text, v.text[state] || v.text.default]),
+        numberOfLines: 1,
+        ellipsizeMode: "tail",
+      }}
     >
       <Pressable
         ref={ref}
@@ -211,7 +210,7 @@ export function KButton({
         onPressOut={() => setIsPressed(false)}
         onHoverIn={() => setIsHovered(true)}
         onHoverOut={() => setIsHovered(false)}
-        disabled={disabled || loading}
+        disabled={disabled || loading || !props.onPress}
         role="button"
         tabIndex={0}
         {...props}

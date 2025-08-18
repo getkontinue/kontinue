@@ -1,14 +1,19 @@
-import { Platform } from "react-native"
+import { Dimensions, Platform } from "react-native"
 
 import { Drawer } from "expo-router/drawer"
 import { View } from "lucide-react-native"
 
 import { DrawerContent } from "@/components/DrawerContent"
 import { RichText } from "@/components/RichText/RichText"
+import { select } from "@/util/display"
 
 export const unstable_settings = {
   initialRouteName: "(app)",
 }
+
+const { width } = Dimensions.get("window")
+
+export const SidebarWidth = 275
 
 export default function DrawerLayout() {
   return (
@@ -16,7 +21,16 @@ export default function DrawerLayout() {
       <Drawer
         screenOptions={{
           headerShown: false,
-          drawerType: "slide",
+          drawerStyle: {
+            width: select({
+              mobile: width * 0.75,
+              desktop: SidebarWidth,
+            }),
+          },
+          drawerType: Platform.select({
+            web: "permanent",
+            default: "slide",
+          }),
         }}
         drawerContent={DrawerContent}
       >
@@ -25,20 +39,6 @@ export default function DrawerLayout() {
           options={{
             drawerLabel: "Home",
             title: "overview",
-          }}
-        />
-        <Drawer.Screen
-          name="(app)/search"
-          options={{
-            drawerLabel: "Search",
-            title: "Search",
-          }}
-        />
-        <Drawer.Screen
-          name="(app)/workspaces"
-          options={{
-            drawerLabel: "Workspaces",
-            title: "Workspaces",
           }}
         />
       </Drawer>

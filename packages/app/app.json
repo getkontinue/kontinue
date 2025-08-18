@@ -17,7 +17,8 @@
         "foregroundImage": "./src/assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.getkontinue.kontinue"
     },
     "web": {
       "bundler": "metro",
@@ -26,6 +27,9 @@
     },
     "plugins": [
       ["expo-router"],
+      "expo-asset",
+      "expo-font",
+      "expo-web-browser",
       [
         "expo-splash-screen",
         {
@@ -46,7 +50,8 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "reactCompiler": true
     }
   }
 }

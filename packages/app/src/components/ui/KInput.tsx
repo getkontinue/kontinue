@@ -113,7 +113,7 @@ export interface InputProps extends Omit<TextInputProps, "style"> {
 
 function InputBase({ ref, children, variant = "primary", size = "regular", style, disabled, ...props }: InputProps) {
   const theme = useTheme()
-  const v = useMemo(() => getVariants(variant, theme), [variant, theme])
+  const v = getVariants(variant, theme)
 
   const [isFocused, setIsFocused] = useState(false)
 
@@ -126,7 +126,7 @@ function InputBase({ ref, children, variant = "primary", size = "regular", style
   const childArray = Children.toArray(children)
   const slotIndex = childArray.findIndex((child) => {
     // biome-ignore lint/suspicious/noDoubleEquals: has to check non-strict
-    return (child as React.ReactElement).type == InputSlot
+    return (child as React.ReactElement).type.toString() == InputSlot.toString()
   })
 
   const sizeStyles = useMemo(() => {

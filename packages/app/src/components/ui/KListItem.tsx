@@ -48,17 +48,19 @@ export function KListItem({ onPress, showChevron = false, children }: KListItemP
 const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
     minHeight: constants.spacing[8],
-    paddingLeft: constants.spacing[4],
-    paddingRight: constants.spacing[1],
-    paddingVertical: constants.spacing[1],
+    paddingLeft: constants.spacing[2],
+    paddingRight: constants.spacing[2],
+    paddingVertical: constants.spacing[2],
   },
   chevronContainer: {
     marginLeft: "auto",
     flex: 1,
   },
   chevron: {
-    fontSize: 18,
+    fontSize: 24,
     color: "#C7C7CC",
     fontWeight: "300",
   },

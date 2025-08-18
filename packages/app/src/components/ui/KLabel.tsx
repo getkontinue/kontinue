@@ -1,5 +1,5 @@
 import { Children, cloneElement, createContext, type ReactNode, useContext, useMemo } from "react"
-import { StyleSheet, type TextStyle, View, type ViewStyle } from "react-native"
+import { StyleSheet, type TextStyle, TouchableOpacity, View, type ViewStyle } from "react-native"
 
 import { constants } from "@/theme/constants"
 import { TextContext } from "@/theme/contexts/TextContext"
@@ -20,7 +20,7 @@ const getVariants = (variant: Variant, theme: Theme): LabelVariant => {
     case "primary":
       return {
         view: {
-          backgroundColor: theme.grayScale[11],
+          backgroundColor: theme.accentScale[7],
         },
         text: {
           color: theme.accentContrast,
@@ -33,7 +33,7 @@ const getVariants = (variant: Variant, theme: Theme): LabelVariant => {
           backgroundColor: theme.accentScaleAlpha[3],
         },
         text: {
-          color: theme.grayScale[9],
+          color: theme.accentScaleAlpha[9],
         },
       }
 
@@ -41,11 +41,11 @@ const getVariants = (variant: Variant, theme: Theme): LabelVariant => {
       return {
         view: {
           backgroundColor: "transparent",
-          borderColor: theme.grayScale[9],
+          borderColor: theme.accentScale[9],
           borderWidth: constants.borderWidths.thin,
         },
         text: {
-          color: theme.grayScale[11],
+          color: theme.accentScale[9],
         },
       }
 
@@ -55,7 +55,7 @@ const getVariants = (variant: Variant, theme: Theme): LabelVariant => {
           backgroundColor: "transparent",
         },
         text: {
-          color: theme.grayScale[9],
+          color: theme.accentScale[9],
         },
       }
   }
@@ -63,41 +63,52 @@ const getVariants = (variant: Variant, theme: Theme): LabelVariant => {
 
 export interface KLabelProps {
   children: React.ReactNode
+  onPress?: () => void
   variant?: Variant
-  size?: "regular" | "slot"
+  size?: "regular" | "slot" | "slot-slot"
   style?: ViewStyle
 }
 
-function LabelBase({ children, variant = "outline", size = "regular", style }: KLabelProps) {
+function LabelBase({ children, variant = "outline", size = "regular", style, onPress }: KLabelProps) {
   const theme = useTheme()
-  const v = useMemo(() => getVariants(variant, theme), [variant, theme])
+  const v = getVariants(variant, theme)
 
   const childArray = Children.toArray(children)
   const slotIndex = childArray.findIndex((child) => {
     // biome-ignore lint/suspicious/noDoubleEquals: has to check non-strict
-    return (child as React.ReactElement).type == LabelSlot
+    return (child as React.ReactElement).type.toString() == LabelSlot.toString()
   })
 
   const sizeStyles = useMemo(() => {
     switch (size) {
+      case "slot-slot":
+        return {
+          height: constants.spacing[5],
+          paddingVertical: constants.spacing[1],
+          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[1] : constants.spacing[0],
+          paddingRight:
+            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[1] : constants.spacing[0],
+          borderRadius: 16,
+        }
       case "slot":
         return {
           height: constants.spacing[6],
           paddingVertical: constants.spacing[1],
-          paddingLeft: constants.spacing[2],
-          paddingRight: constants.spacing[2],
-          gap: constants.spacing[1],
-          borderRadius: 18,
+          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[2],
+          paddingRight:
+            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[2],
+          minWidth: 45,
+          borderRadius: 16,
         }
       case "regular":
       default:
         return {
           height: constants.spacing[7],
           paddingVertical: constants.spacing[1],
-          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[2],
+          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[4] : constants.spacing[2],
           paddingRight:
-            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[2],
-          gap: constants.spacing[2],
+            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[4],
+          minWidth: 45,
           borderRadius: 24,
         }
     }
@@ -109,21 +120,25 @@ function LabelBase({ children, variant = "outline", size = "regular", style }: K
 
   const renderableLabel = <View />
 
-  return (
-    <SlotContext.Provider value={renderableLabel}>
-      <View style={[styles.base, v.view, dynamic, style]}>
-        <TextContext.Provider
-          value={{
-            style: [styles.text, v.text],
-            numberOfLines: 1,
-            ellipsizeMode: "tail",
-          }}
-        >
-          <View style={styles.contentRow}>{childArray.length === 0 ? renderableLabel : children}</View>
-        </TextContext.Provider>
-      </View>
-    </SlotContext.Provider>
+  let labelView = (
+    <View style={[styles.base, v.view, dynamic]}>
+      <TextContext.Provider
+        value={{
+          style: StyleSheet.flatten([styles.text, v.text]),
+          numberOfLines: 1,
+          ellipsizeMode: "tail",
+        }}
+      >
+        <View style={[styles.contentRow, style]}>{childArray.length === 0 ? renderableLabel : children}</View>
+      </TextContext.Provider>
+    </View>
   )
+
+  if (onPress) {
+    labelView = <TouchableOpacity onPress={onPress}>{labelView}</TouchableOpacity>
+  }
+
+  return <SlotContext.Provider value={renderableLabel}>{labelView}</SlotContext.Provider>
 }
 
 function LabelSlot({ children }: { children: ReactNode }) {
@@ -160,10 +175,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: constants.spacing[1],
-  } as ViewStyle,
-  slot: {
-    alignItems: "center",
-    justifyContent: "center",
+    gap: constants.spacing[0.5],
   } as ViewStyle,
 })

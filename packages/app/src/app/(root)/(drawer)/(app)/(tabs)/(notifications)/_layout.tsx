@@ -6,8 +6,7 @@ export default function NotificationsLayout() {
       <Stack.Screen
         name="notifications"
         options={{
-          title: "Notifications",
-          headerShown: false, // Use the parent's header styling
+          headerShown: false,
         }}
       />
     </Stack>

@@ -1,40 +1,43 @@
 import { useState } from "react"
-import { FlatList, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native"
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native"
 
 import { useHeaderHeight } from "@react-navigation/elements"
 import { router } from "expo-router"
+import { SearchIcon } from "lucide-react-native"
 import { useTranslation } from "react-i18next"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Sortable from "react-native-sortables"
 
 import { $api } from "@/api"
-import type { paths } from "@/api/openapi"
 import { NoteItem } from "@/components/NoteItem"
 import { KIcon, KInput, KText } from "@/components/ui"
+import { type Pagination, usePaginatedData } from "@/hooks/usePaginatedData"
+import { usePlatformScrollInsets } from "@/hooks/usePlatformScrollInsets"
 import { constants, useTheme } from "@/theme"
-
-type Note = paths["/notes/search"]["post"]["responses"]["200"]["content"]["application/json"][0]
 
 export default function SearchScreen() {
   const { t } = useTranslation()
   const theme = useTheme()
-  const headerHeight = useHeaderHeight()
+  const scrollInsets = usePlatformScrollInsets()
   const safeAreaInsets = useSafeAreaInsets()
   const [searchQuery, setSearchQuery] = useState("")
 
-  const searchNotesQuery = $api.useQuery(
-    "post",
-    "/notes/search",
+  const paginatedNoteQuery = $api.useInfiniteQuery(
+    "get",
+    "/notes",
     {
-      body: { query: searchQuery },
-      queryKey: ["searchNotes", searchQuery],
+      params: { query: { page: 1, query: searchQuery } },
     },
     {
-      enabled: searchQuery.length > 0,
+      pageParamName: "page",
+      initialPageParam: 1,
+      getNextPageParam: (lastPage: Pagination) => {
+        if (!lastPage.next_page_available) return undefined
+        return lastPage.page + 1
+      },
     },
   )
-
-  const notes = searchNotesQuery.data || []
+  const notes = usePaginatedData(paginatedNoteQuery, "notes")
 
   const handleNotePress = (noteId: string) => {
     router.push(`/notes/${noteId}`, {
@@ -42,14 +45,14 @@ export default function SearchScreen() {
     })
   }
 
-  const renderNoteItem = ({ item }: { item: Note }) => (
+  const renderNoteItem = ({ item }: { item: (typeof notes)["data"][number] }) => (
     <TouchableOpacity onPress={() => handleNotePress(item.id)}>
       <NoteItem note={item} />
     </TouchableOpacity>
   )
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.container, { paddingTop: headerHeight }]}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.container, { paddingTop: scrollInsets.top }]}>
       <View style={styles.searchContainer}>
         <KInput placeholder={t("search.placeholder")} value={searchQuery} onChangeText={setSearchQuery} autoFocus />
       </View>
@@ -57,27 +60,31 @@ export default function SearchScreen() {
       <View style={styles.resultsContainer}>
         {searchQuery.length === 0 ? (
           <View style={styles.emptyState}>
-            <KIcon name="search" />
+            <KIcon>
+              <SearchIcon />
+            </KIcon>
             <KText style={[styles.emptyStateText, { color: theme.grayScale[10] }]}>
               {t("search.empty-state", "Type to search your notes")}
             </KText>
           </View>
-        ) : searchNotesQuery.isLoading ? (
+        ) : paginatedNoteQuery.isLoading ? (
           <View style={styles.emptyState}>
             <KText style={[styles.emptyStateText, { color: theme.grayScale[10] }]}>
               {t("generic.loading", "Loading...")}
             </KText>
           </View>
-        ) : notes.length === 0 ? (
+        ) : notes.data.length === 0 ? (
           <View style={styles.emptyState}>
-            <KIcon name="search" />
+            <KIcon>
+              <SearchIcon />
+            </KIcon>
             <KText style={[styles.emptyStateText, { color: theme.grayScale[10] }]}>
               {t("search.no-results", "No notes found")}
             </KText>
           </View>
         ) : (
           <Sortable.Grid
-            data={notes}
+            data={notes.data}
             renderItem={renderNoteItem}
             keyExtractor={(item) => item.id}
             sortEnabled={false}

@@ -1,21 +1,44 @@
-import { ScrollView, StyleSheet, View } from "react-native"
+import { StyleSheet, View } from "react-native"
 
 import type { DrawerContentComponentProps } from "@react-navigation/drawer"
-import { DrawerContentScrollView, DrawerItem } from "@react-navigation/drawer"
+import { DrawerContentScrollView } from "@react-navigation/drawer"
 import { DrawerActions } from "@react-navigation/native"
-import { router } from "expo-router"
-import { LogOutIcon } from "lucide-react-native"
+import { router, useGlobalSearchParams, useNavigation, usePathname } from "expo-router"
+import {
+  BellIcon,
+  CogIcon,
+  HomeIcon,
+  LogOutIcon,
+  PlusCircleIcon,
+  SearchIcon,
+  ServerIcon,
+  SquareKanbanIcon,
+} from "lucide-react-native"
 import { useTranslation } from "react-i18next"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { $api, queryClient } from "@/api"
-import { KButton, KIcon, KListItem, KPopup, KText } from "@/components/ui"
+import type { components } from "@/api/openapi"
+import { notesOptions } from "@/api/queries"
+import { KButton, KIcon, KModal, KText } from "@/components/ui"
+import { useMe } from "@/hooks/useMe"
 import { constants, useTheme } from "@/theme"
+import { mapItemIntoPaginatedList } from "@/util/array"
+import { getLayout } from "@/util/display"
+import { v4 } from "@/util/uuid"
+
+import { DrawerItem } from "./DrawerItem"
 
 export function DrawerContent(props: DrawerContentComponentProps) {
+  const { projectId } = useGlobalSearchParams<{ projectId?: string }>()
+
   const { t } = useTranslation()
   const theme = useTheme()
+  const layout = getLayout()
   const safeAreaInsets = useSafeAreaInsets()
+  const { me } = useMe()
+
+  const path = usePathname()
 
   const signOutMutation = $api.useMutation("post", "/users/signout", {
     onMutate: () => {
@@ -34,45 +57,145 @@ export function DrawerContent(props: DrawerContentComponentProps) {
     signOutMutation.mutate({})
   }
 
+  const createNoteMutation = $api.useMutation("post", "/notes", {
+    onMutate: (payload) => {
+      const newNote: components["schemas"]["NoteResponse"] = {
+        id: payload.body.id || v4(),
+        wid: me?.current_workspace!,
+        title: payload.body.title,
+        content: "",
+        content_json: {},
+        note_type: "note",
+        completed: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        priority: "default",
+        note_order: 0,
+        project_id: payload.body.project_id || null,
+        end_date: null,
+        start_date: null,
+      }
+
+      $api.setInfiniteQueryData(notesOptions, mapItemIntoPaginatedList("notes", newNote, "id"))
+    },
+  })
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <DrawerContentScrollView {...props} style={{ flex: 1 }}>
+        <KButton
+          onPress={() => {
+            const newId = v4()
+            createNoteMutation.mutate(
+              {
+                body: {
+                  id: newId,
+                  title: "",
+                  project_id: projectId,
+                },
+              },
+              {
+                onSettled: () => {
+                  if (layout === "mobile") {
+                    router.push(`/(root)/(drawer)/(app)/(notes)/notes/${newId}`)
+                  } else {
+                    router.push(`/(root)/(drawer)/(app)/(tabs)/notes/${newId}`)
+                  }
+                },
+              },
+            )
+          }}
+          style={{ marginBottom: constants.spacing[2] }}
+        >
+          <KIcon size="slot">
+            <PlusCircleIcon />
+          </KIcon>
+          <KText>Create note</KText>
+        </KButton>
         <DrawerItem
           label="Home"
+          focused={path === "/" || path.startsWith("/notes")}
           onPress={() => {
             router.push("/(root)/(drawer)/(app)/(tabs)/(home)")
             props.navigation.dispatch(DrawerActions.closeDrawer())
           }}
-          icon={({ focused, color, size }) => <KIcon name="home" size="slot" />}
+          icon={({ focused, color, size }) => (
+            <KIcon size="slot">
+              <HomeIcon />
+            </KIcon>
+          )}
         />
         <DrawerItem
           label="Projects"
+          focused={path.startsWith("/projects")}
           onPress={() => {
             router.push("/(root)/(drawer)/(app)/(tabs)/(projects)/projects")
             props.navigation.dispatch(DrawerActions.closeDrawer())
           }}
-          icon={({ focused, color, size }) => <KIcon name="box" size="slot" />}
+          icon={({ focused, color, size }) => (
+            <KIcon size="slot">
+              <SquareKanbanIcon />
+            </KIcon>
+          )}
         />
         <DrawerItem
+          label="Notifications"
+          focused={path.startsWith("/notifications")}
+          onPress={() => {
+            router.push("/notifications")
+            props.navigation.dispatch(DrawerActions.closeDrawer())
+          }}
+          icon={({ focused, color, size }) => (
+            <KIcon size="slot">
+              <BellIcon />
+            </KIcon>
+          )}
+        />
+        <View style={{ height: 1, backgroundColor: "#eee", marginVertical: constants.spacing[2] }} />
+        <DrawerItem
           label="Search"
+          focused={path.startsWith("/search")}
           onPress={() => {
             router.push("/search")
             props.navigation.dispatch(DrawerActions.closeDrawer())
           }}
-          icon={({ focused, color, size }) => <KIcon name="search" size="slot" />}
+          icon={({ focused, color, size }) => (
+            <KIcon size="slot">
+              <SearchIcon />
+            </KIcon>
+          )}
         />
+
         <DrawerItem
           label="Workspaces"
+          focused={path.startsWith("/workspaces")}
           onPress={() => {
             router.push("/workspaces")
             props.navigation.dispatch(DrawerActions.closeDrawer())
           }}
-          icon={({ focused, color, size }) => <KIcon name="server" size="slot" />}
+          icon={({ focused, color, size }) => (
+            <KIcon size="slot">
+              <ServerIcon />
+            </KIcon>
+          )}
         />
       </DrawerContentScrollView>
 
       <View style={[styles.footer, { paddingBottom: safeAreaInsets.bottom }]}>
-        <KPopup
+        <DrawerItem
+          label="Preferences"
+          focused={path.startsWith("/preferences")}
+          onPress={() => {
+            router.push("/preferences")
+            props.navigation.dispatch(DrawerActions.closeDrawer())
+          }}
+          icon={({ focused, color, size }) => (
+            <KIcon size="slot">
+              <CogIcon />
+            </KIcon>
+          )}
+        />
+        <KModal
           trigger={
             <DrawerItem
               label={t("auth.sign-out")}
@@ -101,7 +224,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
               </KButton>
             </View>
           </View>
-        </KPopup>
+        </KModal>
       </View>
     </View>
   )
@@ -115,7 +238,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#e1e1e1",
     paddingHorizontal: constants.spacing[4],
-    paddingTop: constants.spacing[1],
+    paddingVertical: constants.spacing[2],
   },
   confirmationContainer: {
     gap: constants.spacing[4],

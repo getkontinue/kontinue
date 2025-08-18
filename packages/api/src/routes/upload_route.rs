@@ -56,16 +56,32 @@ async fn download_file(
     State(state): State<SharedState>,
     Path(file_key): Path<String>,
 ) -> Result<Response, AppError> {
-    println!("Downloading file: {}", file_key);
+    let db = state.db.get().await.unwrap();
+
+    let row = db
+        .query_one(
+            "SELECT file_path, file_type, mime_type, file_size FROM note_media WHERE (file_path = $1 OR thumbnail_path = $1) AND wid = $2",
+            &[&file_key, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to query media: {:?}", e);
+            AppError::InternalServerError("Failed to query media")
+        })?;
 
     let file_data = state.storage.load(&file_key).await.map_err(|e| {
         tracing::error!("Failed to load file from storage: {:?}", e);
         AppError::InternalServerError("Failed to load file")
     })?;
 
+    let mime_type = row
+        .get_string("mime_type")
+        .map_err(|_| AppError::InternalServerError("Failed to get mime type from database"))?;
+
     // Create response with proper headers
     let mut response = Response::builder()
         .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, mime_type)
         .header(header::CONTENT_LENGTH, file_data.len());
 
     // Add security headers

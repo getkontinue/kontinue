@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use axum::{
     Extension, Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     middleware::from_fn_with_state,
 };
 use chrono::{DateTime, Utc};
@@ -25,7 +25,6 @@ use crate::{
 pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
     OpenApiRouter::new()
         .routes(routes!(list_notes))
-        .routes(routes!(search_notes))
         .routes(routes!(get_note))
         .routes(routes!(create_note))
         .routes(routes!(update_note))
@@ -41,6 +40,12 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
         .routes(routes!(delete_note_media))
         .routes(routes!(generate_signed_upload_url))
         .route_layer(from_fn_with_state(state.clone(), middlewares::auth))
+}
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct PaginatedNotesParams {
+    pub page: Option<i64>,
+    pub term: Option<String>,
+    pub project_id: Option<Uuid>,
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
@@ -61,83 +66,72 @@ pub struct NoteResponse {
     pub project_id: Option<Uuid>,
 }
 
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct PaginatedNoteResponse {
+    pub notes: Vec<NoteResponse>,
+    pub next_page_available: bool,
+    pub prev_page_available: bool,
+    pub page: i64,
+    pub total_pages: i64,
+    pub total_count: i64,
+}
+
 #[utoipa::path(
     get,
     path = "/",
     tag = "Note",
     description = "List all notes in the current workspace.",
-    responses((status = 200, body = [NoteResponse], description = "List of notes"))
+    params(
+        ("page" = i64, Query, description = "Page number for pagination"),
+        ("term" = Option<String>, Query, description = "Search query for note title or content"),
+        ("project_id" = Option<Uuid>, Query, description = "Filter notes by project ID")
+    ),
+    responses((status = 200, body = PaginatedNoteResponse, description = "List of notes"))
 )]
 async fn list_notes(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-) -> Result<Json<Vec<NoteResponse>>, AppError> {
+    Query(query_params): Query<PaginatedNotesParams>,
+) -> Result<Json<PaginatedNoteResponse>, AppError> {
     let db = state.db.get().await.unwrap();
 
-    let rows = db
-        .query(
-            "SELECT n.*, pn.project_id 
-             FROM notes n 
-             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
-             WHERE n.wid = $1 
-             ORDER BY n.note_order ASC",
-            &[&user.wid],
-        )
-        .await
-        .map_err(|e| {
-            tracing::error!("Failed to list notes: {e}");
-            AppError::InternalServerError("Failed to list notes")
-        })?;
-    let mut notes = Vec::with_capacity(rows.len());
-    for row in rows {
-        notes.push(NoteResponse {
-            id: row.get("id"),
-            wid: user.wid,
-            title: row.get("title"),
-            note_type: row.get("note_type"),
-            note_order: row.get("note_order"),
-            content: row.get("content"),
-            content_json: row.get("content_json"),
-            completed: row.get("completed"),
-            priority: row.get("priority"),
-            start_date: row.get("start_date"),
-            end_date: row.get("end_date"),
-            created_at: row.get("created_at"),
-            updated_at: row.get("updated_at"),
-            project_id: row.get("project_id"),
-        });
+    let page = query_params.page.unwrap_or(1);
+
+    let mut where_clause = String::from("WHERE n.wid = $1");
+    let mut params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = vec![&user.wid];
+    let mut idx = 2;
+
+    let search_term_owned: Option<String>;
+    if let Some(term) = query_params.term.clone() {
+        where_clause = format!("{where_clause} AND (n.title ~* ${idx} OR n.content ~* ${idx})");
+        search_term_owned = Some(term);
+        params.push(search_term_owned.as_ref().unwrap());
+        idx += 1;
     }
-    Ok(Json(notes))
-}
 
-#[derive(utoipa::ToSchema, Serialize, Deserialize)]
-pub struct SearchNotesRequest {
-    pub query: String,
-}
+    let project_id_owned: Option<Uuid>;
+    if let Some(project_id) = query_params.project_id {
+        where_clause = format!("{where_clause} AND pn.project_id = ${idx}");
+        project_id_owned = Some(project_id);
+        params.push(project_id_owned.as_ref().unwrap());
+        idx += 1;
+    }
 
-#[utoipa::path(
-    post,
-    path = "/search",
-    tag = "Note",
-    description = "Search notes by content using regex pattern in the current workspace.",
-    request_body = SearchNotesRequest,
-    responses((status = 200, body = [NoteResponse], description = "List of matching notes"))
-)]
-async fn search_notes(
-    Extension(user): Extension<SessionUser>,
-    State(state): State<SharedState>,
-    Json(payload): Json<SearchNotesRequest>,
-) -> Result<Json<Vec<NoteResponse>>, AppError> {
-    let db = state.db.get().await.unwrap();
+    let notes_per_page = 20;
+    let offset = (page - 1) * notes_per_page;
+    params.push(&offset);
 
     let rows = db
         .query(
-            "SELECT n.*, pn.project_id 
-             FROM notes n 
-             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
-             WHERE n.wid = $1 AND (n.title ~* $2 OR n.content ~* $2) 
-             ORDER BY n.note_order ASC",
-            &[&user.wid, &payload.query],
+            &format!(
+                "SELECT n.*, pn.project_id
+             FROM notes n
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid
+             {where_clause}
+             ORDER BY n.note_order ASC
+             LIMIT {notes_per_page} OFFSET ${idx}"
+            ),
+            &params,
         )
         .await
         .map_err(|e| {
@@ -145,6 +139,25 @@ async fn search_notes(
             AppError::InternalServerError("Failed to search notes")
         })?;
 
+    let total_count: i64 = db
+        .query_one(
+            &format!(
+                "SELECT COUNT(*) FROM notes n
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid
+             {where_clause}"
+            ),
+            &params[0..idx - 1], // Use the same params except the page offset
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to count notes: {e}");
+            AppError::InternalServerError("Failed to count notes")
+        })?
+        .get(0);
+    let total_pages = (total_count as f64 / notes_per_page as f64).ceil() as i64;
+    let next_page_available = page < total_pages;
+    let prev_page_available = page > 1;
+
     let mut notes = Vec::with_capacity(rows.len());
     for row in rows {
         notes.push(NoteResponse {
@@ -164,7 +177,14 @@ async fn search_notes(
             project_id: row.get("project_id"),
         });
     }
-    Ok(Json(notes))
+    Ok(Json(PaginatedNoteResponse {
+        notes,
+        next_page_available,
+        prev_page_available,
+        page,
+        total_pages,
+        total_count,
+    }))
 }
 
 #[utoipa::path(
@@ -184,9 +204,9 @@ async fn get_note(
 
     let row = db
         .query_one(
-            "SELECT n.*, pn.project_id 
-             FROM notes n 
-             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
+            "SELECT n.*, pn.project_id
+             FROM notes n
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid
              WHERE n.id = $1 AND n.wid = $2",
             &[&id, &user.wid],
         )
@@ -287,7 +307,7 @@ async fn create_note(
                 tracing::error!("Failed to get project lane: {e}");
                 AppError::InternalServerError("Failed to get project lane")
             })?
-            .optional_int("id")
+            .get_uuid("id")
             .map_err(|e| {
                 tracing::error!("Failed to get project lane ID: {e}");
                 AppError::InternalServerError("Failed to get project lane ID")
@@ -322,8 +342,8 @@ async fn create_note(
         .await
         .unwrap()
         .query(
-            "SELECT DISTINCT u.id, u.name FROM users u 
-             JOIN user_roles ur ON u.id = ur.user_id 
+            "SELECT DISTINCT u.id, u.name FROM users u
+             JOIN user_roles ur ON u.id = ur.user_id
              WHERE ur.wid = $1 AND u.id != $2",
             &[&user.wid, &user.id],
         )
@@ -341,7 +361,7 @@ async fn create_note(
             let subject = format!("{} created a new note", user.name);
             let content = format!("New note '{}' was created by {}", payload.title, user.name);
             let notification_type = "note_created".to_string();
-            let path = Some(format!("/notes/{}", note_id));
+            let path = Some(format!("/notes/{note_id}"));
 
             if let Err(e) = create_notification(
                 &state.db,
@@ -387,7 +407,7 @@ pub struct NoteUpdateRequest {
     pub content: Option<String>,
     pub content_json: Option<serde_json::Value>,
     pub completed: Option<bool>,
-    pub priority: Option<String>,
+    pub priority: Option<NotePriority>,
     pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
 }
@@ -499,12 +519,62 @@ async fn update_note(
         AppError::InternalServerError("Failed to update note")
     })?;
 
+    // Check if workspace has orderToTopOnEdit setting enabled and content was updated
+    if payload.content.is_some() {
+        let workspace_settings_result = db
+            .query_opt(
+                "SELECT settings FROM workspaces WHERE id = $1",
+                &[&user.wid],
+            )
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to get workspace settings: {e}");
+                AppError::InternalServerError("Failed to get workspace settings")
+            })?;
+
+        if let Some(settings_row) = workspace_settings_result {
+            if let Some(settings_value) =
+                settings_row.get::<_, Option<serde_json::Value>>("settings")
+            {
+                if let Some(settings_obj) = settings_value.as_object() {
+                    if let Some(notes_settings) =
+                        settings_obj.get("notes").and_then(|v| v.as_object())
+                    {
+                        if let Some(order_to_top) = notes_settings
+                            .get("orderToTopOnEdit")
+                            .and_then(|v| v.as_bool())
+                        {
+                            if order_to_top {
+                                // Move note to position 0 and shift others down
+                                let _ = db.execute(
+                                    "UPDATE notes SET note_order = note_order + 1 WHERE wid = $1 AND note_order >= 0 AND id != $2",
+                                    &[&user.wid, &id]
+                                ).await.map_err(|e| {
+                                    tracing::error!("Failed to shift note orders: {e}");
+                                    // Don't fail the update if reordering fails
+                                });
+
+                                let _ = db.execute(
+                                    "UPDATE notes SET note_order = 0 WHERE id = $1 AND wid = $2",
+                                    &[&id, &user.wid]
+                                ).await.map_err(|e| {
+                                    tracing::error!("Failed to move note to top: {e}");
+                                    // Don't fail the update if reordering fails
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Get the updated note with project information
     let row = db
         .query_one(
-            "SELECT n.*, pn.project_id 
-             FROM notes n 
-             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid 
+            "SELECT n.*, pn.project_id
+             FROM notes n
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid
              WHERE n.id = $1 AND n.wid = $2",
             &[&id, &user.wid],
         )
@@ -519,8 +589,8 @@ async fn update_note(
         if *completed {
             let workspace_members = db
                 .query(
-                    "SELECT DISTINCT u.id, u.name FROM users u 
-                     JOIN user_roles ur ON u.id = ur.user_id 
+                    "SELECT DISTINCT u.id, u.name FROM users u
+                     JOIN user_roles ur ON u.id = ur.user_id
                      WHERE ur.wid = $1 AND u.id != $2",
                     &[&user.wid, &user.id],
                 )

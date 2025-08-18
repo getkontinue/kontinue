@@ -2,10 +2,12 @@ import { useState } from "react"
 import { StyleSheet, TouchableOpacity, View } from "react-native"
 
 import { Image } from "expo-image"
-import { Link, router } from "expo-router"
+import { router } from "expo-router"
 import { useTranslation } from "react-i18next"
 
 import { $api } from "@/api"
+import { RegisterModal } from "@/components/screens/RegisterModal"
+import { SelectHostModal } from "@/components/screens/SelectHostModal"
 import { KButton, KInput, KText } from "@/components/ui"
 import { useHostOption } from "@/storage/host"
 import { constants, useTheme } from "@/theme"
@@ -69,15 +71,11 @@ export default function SignInScreen() {
         </View>
 
         <View style={{ gap: constants.spacing[2] }}>
-          <KButton
-            onPress={() => {
-              router.push("/auth/register-modal")
-            }}
-            variant="soft"
-            size="slot"
-          >
-            <KText>{t("auth.register")}</KText>
-          </KButton>
+          <RegisterModal>
+            <KButton variant="soft" size="slot">
+              <KText>{t("auth.register")}</KText>
+            </KButton>
+          </RegisterModal>
           <KButton onPress={handleContinue} loading={signInMutation.isPending} disabled={!email || !password}>
             <KText>{t("auth.sign-in")}</KText>
           </KButton>
@@ -85,14 +83,14 @@ export default function SignInScreen() {
       </View>
 
       <TouchableOpacity style={styles.cloudSelector}>
-        <Link href="/auth/select-host-modal">
+        <SelectHostModal>
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <KText style={styles.cloudSelectorText}>
               {hostOption.data === "cloud" ? t("host.cloud") : t("host.hosted-instance")}
             </KText>
             <KText style={styles.dropdownArrow}>▼</KText>
           </View>
-        </Link>
+        </SelectHostModal>
       </TouchableOpacity>
     </View>
   )

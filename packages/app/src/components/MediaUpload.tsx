@@ -5,10 +5,12 @@ import * as DocumentPicker from "expo-document-picker"
 import * as ImagePicker from "expo-image-picker"
 import { Camera, File, Image } from "lucide-react-native"
 
-import { KButton, KIcon, KListItem, KListSection, KPopup, KText } from "@/components/ui"
+import { KButton, KIcon, KListItem, KListSection, KModal, KText } from "@/components/ui"
+
+export type MediaFileItem = { uri: string; type: string; name: string; size: number; file: File | undefined }
 
 interface MediaUploadProps {
-  onUpload: (file: { uri: string; type: string; name: string; size: number }) => Promise<void>
+  onUpload: (file: MediaFileItem) => Promise<void>
   children: ReactNode
 }
 
@@ -42,6 +44,7 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
 
         await onUpload({
           uri: asset.uri,
+          file: asset.file,
           type: asset.mimeType || asset.type || "image/jpeg",
           name: asset.fileName || `image_${Date.now()}.jpg`,
           size: asset.fileSize || 0,
@@ -78,6 +81,7 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
 
         await onUpload({
           uri: asset.uri,
+          file: asset.file,
           type: asset.mimeType || asset.type || "image/jpeg",
           name: asset.fileName || `photo_${Date.now()}.jpg`,
           size: asset.fileSize || 0,
@@ -105,6 +109,7 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
 
         await onUpload({
           uri: asset.uri,
+          file: asset.file,
           type: asset.mimeType || "application/octet-stream",
           name: asset.name,
           size: asset.size || 0,
@@ -136,7 +141,7 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
 
   return (
     <View style={styles.container}>
-      <KPopup
+      <KModal
         open={popupOpen}
         onOpen={() => setPopupOpen(true)}
         onClose={() => setPopupOpen(false)}
@@ -171,9 +176,9 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
             </View>
           </KListItem>
         </KListSection>
-      </KPopup>
+      </KModal>
 
-      <KPopup
+      <KModal
         open={permissionPopupOpen}
         onClose={() => setPermissionPopupOpen(false)}
         title="Permission needed"
@@ -182,9 +187,9 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
         <KButton onPress={() => setPermissionPopupOpen(false)}>
           <KText>Understood</KText>
         </KButton>
-      </KPopup>
+      </KModal>
 
-      <KPopup
+      <KModal
         open={errorPopupOpen}
         onClose={() => setErrorPopupOpen(false)}
         title="An error occurred"
@@ -193,7 +198,7 @@ export function MediaUpload({ onUpload, children }: MediaUploadProps) {
         <KButton onPress={() => setErrorPopupOpen(false)}>
           <KText>Understood</KText>
         </KButton>
-      </KPopup>
+      </KModal>
     </View>
   )
 }

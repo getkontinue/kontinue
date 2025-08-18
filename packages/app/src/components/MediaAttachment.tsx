@@ -1,10 +1,10 @@
 import React, { useState } from "react"
 import { Image, Pressable, StyleSheet, TouchableHighlight, View } from "react-native"
 
-import { CircleX } from "lucide-react-native"
+import { CircleX, CircleXIcon, FileIcon } from "lucide-react-native"
 
 import type { components } from "@/api/openapi"
-import { KButton, KIcon, KListSection, KPopup, KText } from "@/components/ui"
+import { KButton, KIcon, KListSection, KModal, KText } from "@/components/ui"
 import { constants } from "@/theme"
 import { useTheme } from "@/theme/useTheme"
 
@@ -57,7 +57,7 @@ export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentPro
                 <CircleX />
               </KIcon>
             </TouchableHighlight>
-            <KPopup open={deletePopupOpen} onClose={() => setDeletePopupOpen(false)} trigger={<View />}>
+            <KModal open={deletePopupOpen} onClose={() => setDeletePopupOpen(false)} trigger={<View />}>
               <KListSection title="Delete Media">
                 <View style={styles.messageContainer}>
                   <KText>Are you sure you want to delete "{media.file_name}"?</KText>
@@ -71,7 +71,7 @@ export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentPro
                   </KButton>
                 </View>
               </KListSection>
-            </KPopup>
+            </KModal>
           </>
         )}
       </View>
@@ -90,7 +90,9 @@ export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentPro
       onPress={() => onPress?.(media)}
     >
       <View style={styles.fileIcon}>
-        <KIcon name="Attachment" size="regular" style={{ tintColor: theme.grayScale[7] }} />
+        <KIcon size="regular" style={{ tintColor: theme.grayScale[7] }}>
+          <FileIcon />
+        </KIcon>
       </View>
       <View style={styles.fileInfo}>
         <KText style={[styles.fileName, { color: theme.grayScale[11] }]}>{media.file_name}</KText>
@@ -101,9 +103,11 @@ export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentPro
       {onDelete && (
         <>
           <Pressable style={styles.fileDeleteButton} onPress={handleDelete}>
-            <KIcon name="X" size="slot" style={{ tintColor: theme.grayScale[7] }} />
+            <KIcon size="slot" style={{ tintColor: theme.grayScale[7] }}>
+              <CircleXIcon />
+            </KIcon>
           </Pressable>
-          <KPopup open={deletePopupOpen} onClose={() => setDeletePopupOpen(false)} trigger={<View />}>
+          <KModal open={deletePopupOpen} onClose={() => setDeletePopupOpen(false)} trigger={<View />}>
             <KListSection title="Delete Media">
               <View style={styles.messageContainer}>
                 <KText>Are you sure you want to delete "{media.file_name}"?</KText>
@@ -112,12 +116,12 @@ export function MediaAttachment({ media, onDelete, onPress }: MediaAttachmentPro
                 <KButton variant="outline" onPress={() => setDeletePopupOpen(false)}>
                   <KText>Cancel</KText>
                 </KButton>
-                <KButton variant="destructive" onPress={confirmDelete}>
+                <KButton variant="primary" onPress={confirmDelete}>
                   <KText>Delete</KText>
                 </KButton>
               </View>
             </KListSection>
-          </KPopup>
+          </KModal>
         </>
       )}
     </Pressable>

@@ -22,16 +22,44 @@
         ],
         "description": "List all notes in the current workspace.",
         "operationId": "list_notes",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number for pagination",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "term",
+            "in": "query",
+            "description": "Search query for note title or content",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "Filter notes by project ID",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "List of notes",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NoteResponse"
-                  }
+                  "$ref": "#/components/schemas/PaginatedNoteResponse"
                 }
               }
             }
@@ -67,40 +95,6 @@
           },
           "403": {
             "description": "Insufficient permissions"
-          }
-        }
-      }
-    },
-    "/notes/search": {
-      "post": {
-        "tags": [
-          "Note"
-        ],
-        "description": "Search notes by content using regex pattern in the current workspace.",
-        "operationId": "search_notes",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SearchNotesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "List of matching notes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NoteResponse"
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -640,16 +634,25 @@
         ],
         "description": "List all notifications for the current user in the workspace.",
         "operationId": "list_notifications",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number for pagination",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "List of notifications",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NotificationResponse"
-                  }
+                  "$ref": "#/components/schemas/PaginatedNotificationResponse"
                 }
               }
             }
@@ -1210,6 +1213,64 @@
         }
       }
     },
+    "/users/avatar": {
+      "patch": {
+        "summary": "Update user avatar",
+        "description": "Updates the current user's avatar URL.",
+        "operationId": "update_avatar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserAvatarUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Avatar updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAvatarUpdateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/email": {
+      "patch": {
+        "summary": "Update user email",
+        "description": "Updates the current user's email address.",
+        "operationId": "update_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserEmailUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Email updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserEmailUpdateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users/me": {
       "get": {
         "summary": "Get current user info",
@@ -1222,6 +1283,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UserMeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/password": {
+      "patch": {
+        "summary": "Update user password",
+        "description": "Updates the current user's password after verifying the current password.",
+        "operationId": "update_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPasswordUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Password updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPasswordUpdateResponse"
                 }
               }
             }
@@ -1298,6 +1388,45 @@
         "responses": {
           "204": {
             "description": "User signed out"
+          }
+        }
+      }
+    },
+    "/users/verify-email": {
+      "get": {
+        "summary": "Verify email address",
+        "description": "Verifies a user's email address using a JWT token sent via email.",
+        "operationId": "verify_email",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "description": "JWT verification token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Email verified successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyEmailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired token"
+          },
+          "404": {
+            "description": "User not found"
+          },
+          "500": {
+            "description": "Internal server error"
           }
         }
       }
@@ -2022,9 +2151,13 @@
             "format": "date-time"
           },
           "priority": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotePriority"
+              }
             ]
           },
           "start_date": {
@@ -2097,10 +2230,83 @@
           }
         }
       },
+      "PaginatedNoteResponse": {
+        "type": "object",
+        "required": [
+          "notes",
+          "next_page_available",
+          "prev_page_available",
+          "page",
+          "total_pages",
+          "total_count"
+        ],
+        "properties": {
+          "next_page_available": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "prev_page_available": {
+            "type": "boolean"
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedNotificationResponse": {
+        "type": "object",
+        "required": [
+          "notifications",
+          "next_page_available",
+          "prev_page_available",
+          "page",
+          "total_pages",
+          "total_count"
+        ],
+        "properties": {
+          "next_page_available": {
+            "type": "boolean"
+          },
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "prev_page_available": {
+            "type": "boolean"
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ProjectCreateRequest": {
         "type": "object",
         "required": [
-          "wid",
           "title",
           "description",
           "color"
@@ -2112,12 +2318,15 @@
           "description": {
             "type": "string"
           },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "title": {
             "type": "string"
-          },
-          "wid": {
-            "type": "string",
-            "format": "uuid"
           }
         }
       },
@@ -2308,17 +2517,6 @@
           }
         }
       },
-      "SearchNotesRequest": {
-        "type": "object",
-        "required": [
-          "query"
-        ],
-        "properties": {
-          "query": {
-            "type": "string"
-          }
-        }
-      },
       "SignedUploadUrlResponse": {
         "type": "object",
         "required": [
@@ -2346,6 +2544,72 @@
           },
           "upload_url": {
             "type": "string"
+          }
+        }
+      },
+      "UserAvatarUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UserAvatarUpdateResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "updated_at"
+        ],
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UserEmailUpdateRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "UserEmailUpdateResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "updated_at"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -2446,6 +2710,38 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "UserPasswordUpdateRequest": {
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string"
+          },
+          "new_password": {
+            "type": "string"
+          }
+        }
+      },
+      "UserPasswordUpdateResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -2574,6 +2870,21 @@
           }
         }
       },
+      "VerifyEmailResponse": {
+        "type": "object",
+        "required": [
+          "message",
+          "success"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
       "WorkspaceCreateRequest": {
         "type": "object",
         "required": [
@@ -2612,6 +2923,7 @@
           "name": {
             "type": "string"
           },
+          "settings": {},
           "updated_at": {
             "type": "string",
             "format": "date-time"
@@ -2626,7 +2938,8 @@
               "string",
               "null"
             ]
-          }
+          },
+          "settings": {}
         }
       }
     }

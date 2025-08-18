@@ -1,13 +1,15 @@
-import { useState } from "react"
 import { View } from "react-native"
 
+import { Image } from "expo-image"
+import { CircleDashed } from "lucide-react-native"
 import { useTranslation } from "react-i18next"
 
 import { constants } from "@/theme"
 
 import { KIcon, KLabel, KListItem, KListSection, KText } from "./ui"
+import { iconSizes } from "./ui/KIcon"
 import type { KLabelProps } from "./ui/KLabel"
-import { KPopup } from "./ui/KPopup"
+import { KModal, useModal } from "./ui/KModal"
 
 export type PriorityOption = "default" | "high" | "higher" | "highest" | "low" | "lower" | "lowest"
 type PriorityProps = Omit<KLabelProps, "children"> & {
@@ -15,7 +17,16 @@ type PriorityProps = Omit<KLabelProps, "children"> & {
   onChange?: (priority: PriorityOption) => void
 }
 
-const priorityOptions = {
+export const iconMap = {
+  "chevron up": require("@/assets/images/icons/ChevronUp.png"),
+  "chevron up double": require("@/assets/images/icons/ChevronUpDouble.png"),
+  "chevron up triple": require("@/assets/images/icons/ChevronUpTriple.png"),
+  "chevron down": require("@/assets/images/icons/ChevronDown.png"),
+  "chevron down double": require("@/assets/images/icons/ChevronDownDouble.png"),
+  "chevron down triple": require("@/assets/images/icons/ChevronDownTriple.png"),
+} as const
+
+export const priorityOptions = {
   default: {
     color: "#000",
     key: "priority.default",
@@ -53,43 +64,82 @@ const priorityOptions = {
   },
 } as const
 
+export function PriorityIcon({
+  name,
+  size = "regular",
+  style,
+  color,
+}: {
+  name: keyof typeof iconMap
+  size?: keyof typeof iconSizes
+  style?: any
+  color?: string
+}) {
+  return (
+    <Image
+      source={iconMap[name]}
+      style={[{ width: iconSizes[size], height: iconSizes[size] }, style]}
+      tintColor={color}
+    />
+  )
+}
+
+type PriorityModalContentProps = {
+  onChange?: (priority: PriorityOption) => void
+}
+
+function PriorityModalContent({ onChange }: PriorityModalContentProps) {
+  const { t } = useTranslation()
+  const modal = useModal()
+
+  return (
+    <KListSection>
+      {Object.entries(priorityOptions).map(([option, def]) => (
+        <KListItem
+          key={option}
+          onPress={() => {
+            onChange?.(option as PriorityOption)
+            modal.close()
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: constants.spacing[2] }}>
+            {option === "default" ? (
+              <KIcon size="slot" style={{ marginHorizontal: 3.5 }}>
+                <CircleDashed />
+              </KIcon>
+            ) : (
+              <PriorityIcon name={def.icon} color={def.color} />
+            )}
+            <KText>{t(def.key)}</KText>
+          </View>
+        </KListItem>
+      ))}
+    </KListSection>
+  )
+}
+
 export function PriorityPicker({ priority, onChange, ...labelProps }: PriorityProps) {
   const { t } = useTranslation()
+
   const currentOption = priorityOptions[priority] || priorityOptions.default
   const title = t(currentOption.key)
 
-  const [popupOpen, setPopupOpen] = useState(false)
-
   return (
-    <KPopup
-      open={popupOpen}
-      onOpen={() => setPopupOpen(true)}
-      onClose={() => setPopupOpen(false)}
+    <KModal
       trigger={
         <KLabel variant="outline" {...labelProps}>
-          {priority !== "default" && <KIcon name={currentOption.icon} color={currentOption.color} />}
+          {priority !== "default" && (
+            <PriorityIcon name={currentOption.icon} color={currentOption.color} size={labelProps.size} />
+          )}
           <KLabel.Slot>
             <KText>{title}</KText>
           </KLabel.Slot>
         </KLabel>
       }
+      title="Assign a priority"
+      description="Select a priority that best represents this note."
     >
-      <KListSection title="Assign a priority">
-        {Object.entries(priorityOptions).map(([option, def]) => (
-          <KListItem
-            key={option}
-            onPress={() => {
-              onChange?.(option as PriorityOption)
-              setPopupOpen(false)
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: constants.spacing[2] }}>
-              {option === "default" ? <View /> : <KIcon name={def.icon} color={def.color} />}
-              <KText>{t(def.key)}</KText>
-            </View>
-          </KListItem>
-        ))}
-      </KListSection>
-    </KPopup>
+      <PriorityModalContent onChange={onChange} />
+    </KModal>
   )
 }

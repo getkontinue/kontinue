@@ -1,4 +1,4 @@
-import { createContext, useEffect, useImperativeHandle, useMemo } from "react"
+import { useEffect, useImperativeHandle } from "react"
 
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react"
 import { StarterKit } from "@tiptap/starter-kit"
@@ -12,12 +12,13 @@ import {
 } from "./shared"
 
 import "./editor.css"
-import { useColorScheme } from "react-native"
+
+import { useTheme } from "@/theme"
 
 const extensions = [StarterKit]
 
 export function Editor({ editorContent, setEditorContent, editorState, setEditorState, ref }: RichTextEditorProps) {
-  const colorScheme = useColorScheme()
+  const theme = useTheme()
 
   const editor = useEditor({
     extensions,
@@ -36,7 +37,7 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
     setEditorState(internalState)
   }, [setEditorState, internalState])
 
-  const editorActions = useMemo(() => getEditorActions(editor), [editor])
+  const editorActions = getEditorActions(editor)
 
   useImperativeHandle(ref, () => {
     return {
@@ -59,8 +60,9 @@ export function Editor({ editorContent, setEditorContent, editorState, setEditor
     <EditorContent
       editor={editor}
       style={{
+        display: "flex",
         flex: 1,
-        color: colorScheme === "dark" ? "#fff" : "#000",
+        color: theme.appearance === "dark" ? "#fff" : "#000",
       }}
     />
   )

@@ -1,5 +1,4 @@
-import * as React from "react"
-import { Animated, Easing, Platform, type StyleProp, StyleSheet, type ViewStyle } from "react-native"
+import { Animated, Platform, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native"
 
 export type GetTabWidth = (index: number) => number
 
@@ -27,18 +26,7 @@ export type Props<T extends Route> = {
   getTabWidth: GetTabWidth
   style?: StyleProp<ViewStyle>
   children?: React.ReactNode
-}
-
-const useNativeDriver = Platform.OS !== "web"
-
-function useAnimatedValue(initialValue: number) {
-  const lazyRef = React.useRef<Animated.Value>(undefined)
-
-  if (lazyRef.current === undefined) {
-    lazyRef.current = new Animated.Value(initialValue)
-  }
-
-  return lazyRef.current as Animated.Value
+  padding?: number
 }
 
 const getTranslateX = (
@@ -67,7 +55,7 @@ const getTranslateX = (
     extrapolate: "clamp",
   })
 
-  return Animated.multiply(translateX, 1)
+  return translateX
 }
 
 export function TopTabBarIndicator<T extends Route>({
@@ -78,92 +66,88 @@ export function TopTabBarIndicator<T extends Route>({
   position,
   style,
   children,
+  padding = 0,
 }: Props<T>) {
-  const isIndicatorShown = React.useRef(false)
-
-  const opacity = useAnimatedValue(0)
-
-  const indicatorVisible =
-    layout.width && navigationState.routes.slice(0, navigationState.index).every((_, r) => getTabWidth(r))
-
-  React.useEffect(() => {
-    const fadeInIndicator = () => {
-      if (
-        !isIndicatorShown.current &&
-        // We should fade-in the indicator when we have widths for all the tab items
-        indicatorVisible
-      ) {
-        isIndicatorShown.current = true
-
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 150,
-          easing: Easing.in(Easing.linear),
-          useNativeDriver,
-        }).start()
-      }
-    }
-
-    fadeInIndicator()
-
-    return () => opacity.stopAnimation()
-  }, [indicatorVisible, opacity])
-
   const { routes } = navigationState
 
-  const transform = []
-
-  if (layout.width) {
-    const translateX = routes.length > 1 ? getTranslateX(position, routes, getTabWidth, getTabContainerWidth) : 0
-
-    transform.push({ translateX })
+  if (!layout.width) {
+    return null
+  }
+  const firstTabWidth = getTabWidth(0)
+  if (!firstTabWidth) {
+    return null
   }
 
+  const pxAdjust = 2
+  const borderWidth = Platform.select({
+    web: 0,
+    default: 10 - pxAdjust,
+  })
+
+  const getTabWithPadding = (index: number) => getTabWidth(index) + padding - borderWidth
+  const translateX = getTranslateX(position, routes, getTabWithPadding, getTabContainerWidth)
+
   const inputRange = routes.map((_, i) => i)
-  const outputRange = inputRange.map(getTabWidth)
+  const outputRange = inputRange.map(getTabWithPadding)
 
-  transform.push(
-    {
-      scaleX:
-        routes.length > 1
-          ? position.interpolate({
-              inputRange,
-              outputRange,
-              extrapolate: "clamp",
-            })
-          : outputRange[0],
-    },
-    { translateX: 0.5 },
-  )
-
-  const styleList: StyleProp<ViewStyle> = []
+  const width = position.interpolate({
+    inputRange,
+    outputRange,
+    extrapolate: "clamp",
+  })
 
   const translateY = -9
 
   // scaleX doesn't work properly on chrome and opera for linux and android
   if (Platform.OS === "web") {
-    styleList.push(
-      { width: transform[1].scaleX },
-      { left: transform[0].translateX },
-      {
-        transform: [{ translateY }],
-      },
+    return (
+      <Animated.View
+        style={[
+          styles.indicator,
+          { borderRadius: 1.5 },
+          [{ width: width }, { left: translateX }, { transform: [{ translateY }] }],
+          style,
+        ]}
+      >
+        {children}
+      </Animated.View>
     )
-  } else {
-    transform.push({ translateY })
-    styleList.push({ width: 1 }, { start: `${(100 / routes.length) * navigationState.index}%` }, { transform })
   }
 
-  return <Animated.View style={[styles.indicator, styleList, { opacity }, style]}>{children}</Animated.View>
+  // Border radius cannot be applied as part of scaleX because otherwise the radius itself will be scaled
+  // We render the border radius as two separate views which get moved independently
+  return (
+    <Animated.View
+      style={[
+        styles.indicator,
+        [
+          { flexDirection: "row", marginLeft: -(padding - pxAdjust) / 2 },
+          { transform: [{ translateX }, { translateY }] },
+        ],
+      ]}
+    >
+      <View style={[style, { width: 5, height: 3, borderTopLeftRadius: 1.5, borderBottomLeftRadius: 1.5 }]} />
+      <Animated.View
+        style={[{ width: 1, marginLeft: -1 }, [{ transform: [{ scaleX: width }, { translateX: 0.5 }] }], style]}
+      />
+      <Animated.View
+        style={[
+          style,
+          { marginLeft: -1, width: 5, height: 3, borderTopRightRadius: 1.5, borderBottomRightRadius: 1.5 },
+          { transform: [{ translateX: width }] },
+        ]}
+      />
+    </Animated.View>
+  )
 }
 
 const styles = StyleSheet.create({
   indicator: {
-    backgroundColor: "#ffeb3b",
     position: "absolute",
-    start: 0,
-    bottom: 0,
-    end: 0,
+    width: 0,
     height: 3,
+    bottom: 0,
+    start: 0,
+    end: 0,
   },
 })

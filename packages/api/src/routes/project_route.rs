@@ -1,3 +1,5 @@
+use std::f32::consts::E;
+
 use axum::{Extension, Json, extract::State, middleware::from_fn_with_state};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -40,7 +42,7 @@ pub struct ProjectResponse {
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct ProjectCreateRequest {
-    pub wid: Uuid,
+    pub id: Option<Uuid>,
     pub title: String,
     pub description: String,
     pub color: String,
@@ -49,7 +51,7 @@ pub struct ProjectCreateRequest {
 #[utoipa::path(
     get,
     path = "/",
-    tag = "Project", 
+    tag = "Project",
     description = "List all projects in the current workspace.",
     responses(
         (status = 200, body = Vec<ProjectResponse>, description = "List of projects in the workspace")
@@ -60,14 +62,17 @@ async fn list_projects(
     State(state): State<SharedState>,
 ) -> Result<Json<Vec<ProjectResponse>>, AppError> {
     let mut db = state.db.get().await.unwrap();
-    
+
     let rows = db
         .query(
             "SELECT id, wid, title, description, color, created_at, updated_at FROM projects WHERE wid = $1 ORDER BY created_at ASC",
             &[&user.wid],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to fetch projects"))?;
+        .map_err(|e| {
+            tracing::error!("Failed to fetch projects: {e}");
+            AppError::InternalServerError("Failed to fetch projects")
+        })?;
 
     let projects: Vec<ProjectResponse> = rows
         .iter()
@@ -103,7 +108,7 @@ async fn create_project(
 ) -> Result<Json<ProjectResponse>, AppError> {
     let mut db = state.db.get().await.unwrap();
 
-    let roles = user.roles.get(&payload.wid);
+    let roles = user.roles.get(&user.wid);
     match roles {
         Some(roles)
             if roles
@@ -115,34 +120,40 @@ async fn create_project(
             ));
         }
     }
-    let tx = db
-        .transaction()
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to start transaction"))?;
+
+    let project_id = payload.id.unwrap_or_else(Uuid::new_v4);
+    let tx = db.transaction().await.map_err(|e| {
+        tracing::error!("Failed to start transaction: {e}");
+        AppError::InternalServerError("Failed to start transaction")
+    })?;
     let row = tx
         .query_one(
-            "INSERT INTO projects (wid, title, description, color) VALUES ($1, $2, $3, $4) RETURNING id, wid, title, description, color, created_at, updated_at",
-            &[&payload.wid, &payload.title, &payload.description, &payload.color],
+            "INSERT INTO projects (wid, id, title, description, color) VALUES ($1, $2, $3, $4, $5) RETURNING id, wid, title, description, color, created_at, updated_at",
+            &[&user.wid, &project_id, &payload.title, &payload.description, &payload.color],
         )
         .await
-        .map_err(|_| AppError::InternalServerError("Failed to create project"))?;
-    let project_id = row.get_uuid("id").map_err(|e| {
-        tracing::error!("Failed to get project ID: {e}");
-        AppError::InternalServerError("Failed to get project ID")
-    })?;
-    tx.query_one(
-        "INSERT INTO project_lanes (wid, project_id, lane_order, title, description, color) VALUES ($1, $2, 0, $3, $4, $5)",
-        &[&payload.wid, &project_id, &"Default", &"", &payload.color],
+        .map_err(|e| {
+            tracing::error!("Failed to create project: {e}");
+            AppError::InternalServerError("Failed to create project")
+        })?;
+
+    tx.execute(
+        "INSERT INTO project_lanes (wid, project_id, lane_order, title, description) VALUES ($1, $2, 0, $3, $4)",
+        &[&user.wid, &project_id, &"Default", &""],
     )
     .await
-    .map_err(|_| AppError::InternalServerError("Failed to create default lane"))?;
-    tx.commit()
-        .await
-        .map_err(|_| AppError::InternalServerError("Failed to commit transaction"))?;
+    .map_err(|e| {
+        tracing::error!("Failed to create default lane: {e}");
+        AppError::InternalServerError("Failed to create default lane")
+    })?;
+    tx.commit().await.map_err(|e| {
+        tracing::error!("Failed to commit transaction: {e}");
+        AppError::InternalServerError("Failed to commit transaction")
+    })?;
 
     Ok(Json(ProjectResponse {
         id: project_id,
-        wid: payload.wid,
+        wid: user.wid,
         title: row.get("title"),
         description: row.get("description"),
         color: row.get("color"),

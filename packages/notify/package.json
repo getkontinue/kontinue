@@ -1,0 +1,30 @@
+{
+  "name": "@kontinue/notify",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-email/components": "^0.0.26",
+    "@types/nodemailer": "^6.4.17",
+    "config": "^3.3.12",
+    "nodemailer": "^7.0.5",
+    "pg": "^8.16.3",
+    "react-email": "^3.0.2",
+    "uuid": "^10.0.0",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "@types/config": "^3.3.5",
+    "@types/node": "^22.10.5",
+    "@types/pg": "^8.11.10",
+    "@types/uuid": "^10.0.0",
+    "@types/jsonwebtoken": "^9.0.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

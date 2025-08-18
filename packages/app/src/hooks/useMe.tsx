@@ -3,7 +3,7 @@
  * Every time we try to access the /me endpoint, it will return an error and the query will not be cached. This will cause an infinite loop of loading states between screens.
  */
 
-import { createContext, useContext, useMemo } from "react"
+import { createContext, useContext } from "react"
 
 import { $api } from "@/api"
 import type { paths } from "@/api/openapi"
@@ -37,15 +37,11 @@ export function MeProvider({ children }: MeProviderProps) {
   const isAuthLoading = meQuery.isPending
   const isAuthenticated = meQuery.data?.id !== undefined
 
-  const me = useMemo(
-    () =>
-      ({
-        me: isAuthenticated ? meQuery.data : undefined,
-        isAuthLoading,
-        isAuthenticated,
-      }) as Me,
-    [meQuery.data, isAuthLoading, isAuthenticated],
-  )
+  const me = {
+    me: isAuthenticated ? meQuery.data : undefined,
+    isAuthLoading,
+    isAuthenticated,
+  } as Me
 
   return <MeContext.Provider value={me}>{children}</MeContext.Provider>
 }

@@ -1,0 +1,82 @@
+diff --git a/lib/module/TabBar.js b/lib/module/TabBar.js
+index 743bd31307598ab16de09072b2466971d88cdfb7..d4060503906e52c196d226779fb6aecd47b0a831 100644
+--- a/lib/module/TabBar.js
++++ b/lib/module/TabBar.js
+@@ -192,7 +192,8 @@ export function TabBar({
+   layout: propLayout,
+   testID,
+   android_ripple,
+-  options
++  options,
++  tabBarBackground = null,
+ }) {
+   const [layout, setLayout] = React.useState(propLayout ?? {
+     width: 0,
+@@ -379,7 +380,7 @@ export function TabBar({
+   return /*#__PURE__*/_jsxs(Animated.View, {
+     onLayout: handleLayout,
+     style: [styles.tabBar, style],
+-    children: [/*#__PURE__*/_jsx(Animated.View, {
++    children: [tabBarBackground, /*#__PURE__*/_jsx(Animated.View, {
+       pointerEvents: "none",
+       style: [styles.indicatorContainer, scrollEnabled ? {
+         transform: [{
+diff --git a/lib/typescript/src/TabBar.d.ts b/lib/typescript/src/TabBar.d.ts
+index adda3dedf3e8b7b912f098a995ee2b95b4e26b7a..a476e11b9c829c96d004e29c3fe8a19a612fb385 100644
+--- a/lib/typescript/src/TabBar.d.ts
++++ b/lib/typescript/src/TabBar.d.ts
+@@ -12,6 +12,7 @@ export type Props<T extends Route> = SceneRendererProps & {
+     pressColor?: string;
+     pressOpacity?: number;
+     options?: Record<string, TabDescriptor<T>>;
++    tabBarBackground?: React.ReactNode;
+     renderIndicator?: (props: IndicatorProps<T>) => React.ReactNode;
+     renderTabBarItem?: (props: TabBarItemProps<T> & {
+         key: string;
+@@ -28,5 +29,5 @@ export type Props<T extends Route> = SceneRendererProps & {
+     testID?: string;
+     android_ripple?: PressableAndroidRippleConfig;
+ };
+-export declare function TabBar<T extends Route>({ renderIndicator, gap, scrollEnabled, jumpTo, navigationState, position, activeColor, bounces, contentContainerStyle, inactiveColor, indicatorContainerStyle, indicatorStyle, onTabLongPress, onTabPress, pressColor, pressOpacity, direction, renderTabBarItem, style, tabStyle, layout: propLayout, testID, android_ripple, options, }: Props<T>): import("react/jsx-runtime").JSX.Element;
++export declare function TabBar<T extends Route>({ renderIndicator, gap, scrollEnabled, jumpTo, navigationState, position, activeColor, bounces, contentContainerStyle, inactiveColor, indicatorContainerStyle, indicatorStyle, onTabLongPress, onTabPress, pressColor, pressOpacity, direction, renderTabBarItem, style, tabStyle, layout: propLayout, testID, android_ripple, options, tabBarBackground, }: Props<T>): import("react/jsx-runtime").JSX.Element;
+ //# sourceMappingURL=TabBar.d.ts.map
+\ No newline at end of file
+diff --git a/src/TabBar.tsx b/src/TabBar.tsx
+index d35c78b4b185d483685a4c00be204b8cf6361a6e..283c49bf35462aaf7951e5be28a6826f8c239499 100644
+--- a/src/TabBar.tsx
++++ b/src/TabBar.tsx
+@@ -42,6 +42,7 @@ export type Props<T extends Route> = SceneRendererProps & {
+   pressColor?: string;
+   pressOpacity?: number;
+   options?: Record<string, TabDescriptor<T>>;
++  tabBarBackground?: React.ReactNode;
+   renderIndicator?: (props: IndicatorProps<T>) => React.ReactNode;
+   renderTabBarItem?: (
+     props: TabBarItemProps<T> & { key: string }
+@@ -356,6 +357,7 @@ export function TabBar<T extends Route>({
+   testID,
+   android_ripple,
+   options,
++  tabBarBackground = null,
+ }: Props<T>) {
+   const [layout, setLayout] = React.useState<Layout>(
+     propLayout ?? { width: 0, height: 0 }
+@@ -619,7 +621,8 @@ export function TabBar<T extends Route>({
+     }
+   );
+ 
+-  return (
++  return ([
++    tabBarBackground,
+     <Animated.View onLayout={handleLayout} style={[styles.tabBar, style]}>
+       <Animated.View
+         pointerEvents="none"
+@@ -687,7 +690,7 @@ export function TabBar<T extends Route>({
+         />
+       </View>
+     </Animated.View>
+-  );
++  ]);
+ }
+ 
+ const styles = StyleSheet.create({

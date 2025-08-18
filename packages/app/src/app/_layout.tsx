@@ -1,7 +1,6 @@
 import { Stack } from "expo-router"
 import "react-native-reanimated"
-import { StrictMode, useEffect } from "react"
-import { Platform, SafeAreaView } from "react-native"
+import { useEffect } from "react"
 
 import NetInfo, { type NetInfoState } from "@react-native-community/netinfo"
 import { onlineManager } from "@tanstack/react-query"
@@ -11,7 +10,7 @@ import { queryClient, queryPersister } from "@/api"
 import { ThemeProvider } from "@/theme"
 import "@/localisation"
 
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
+// import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client"
 
 import { MeProvider } from "@/hooks/useMe"
@@ -41,19 +40,19 @@ export default function AppLayout() {
       onSuccess={() => {
         queryClient.resumePausedMutations().then(() => queryClient.invalidateQueries())
       }}
-      persistOptions={{ persister: queryPersister, maxAge: Infinity }}
+      persistOptions={{ persister: queryPersister, maxAge: Infinity, dehydrateOptions: {} }}
       client={queryClient}
     >
       <MeProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
-          <ThemeProvider accent="#d88d1b">
+          <ThemeProvider accent="#1c9430">
             <Stack>
               <Stack.Screen name="(root)" options={{ headerShown: false }} />
               <Stack.Screen name="+not-found" />
             </Stack>
           </ThemeProvider>
         </GestureHandlerRootView>
-        {Platform.OS === "web" ? <ReactQueryDevtools initialIsOpen={false} /> : null}
+        {/* {Platform.OS === "web" ? <ReactQueryDevtools initialIsOpen={false} /> : null} */}
       </MeProvider>
     </PersistQueryClientProvider>
   )

@@ -5,26 +5,45 @@ import Sortable from "react-native-sortables"
 
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
-import { KCheckbox, KText } from "@/components/ui"
+import { notesOptions } from "@/api/queries"
+import { KCheckbox, KIcon, KText } from "@/components/ui"
 import { constants, useTheme } from "@/theme"
-import { mapItemIntoList, updateItemInList } from "@/util/array"
+import { updateItemInPaginatedList } from "@/util/array"
+
+import { PriorityIcon, priorityOptions } from "./PriorityPicker"
 
 type NoteItemProps = {
   note: components["schemas"]["NoteResponse"]
   selected?: boolean
 }
 
-export const NoteItem = ({ note, selected }: NoteItemProps) => {
+type NoteStatusProps = {
+  note: components["schemas"]["NoteResponse"]
+}
+
+function NoteStatus({ note }: NoteStatusProps) {
+  return (
+    <View>
+      {note.priority !== "default" ? (
+        <PriorityIcon
+          name={priorityOptions[note.priority].icon}
+          color={priorityOptions[note.priority].color}
+          size="slot-slot"
+        />
+      ) : null}
+    </View>
+  )
+}
+
+export function NoteItem({ note, selected }: NoteItemProps) {
   const theme = useTheme()
 
   const updateNoteMutation = $api.useMutation("put", `/notes/{id}`, {
     onMutate: (payload) => {
-      const noteOptions = $api.queryOptions("get", "/notes")
-      $api.setQueryData(noteOptions, updateItemInList(payload.body, "id", { keyValue: payload.params.path.id }))
-    },
-    onSuccess: (data) => {
-      const noteOptions = $api.queryOptions("get", "/notes")
-      $api.setQueryData(noteOptions, mapItemIntoList(data, "id"))
+      $api.setInfiniteQueryData(
+        notesOptions,
+        updateItemInPaginatedList("notes", { id: payload.params.path.id, ...payload.body }, "id"),
+      )
     },
   })
 
@@ -51,6 +70,7 @@ export const NoteItem = ({ note, selected }: NoteItemProps) => {
         />
       </Sortable.Touchable>
       <View style={{ flex: 1, paddingRight: constants.spacing[2] }}>
+        <NoteStatus note={note} />
         {note.title ? (
           <KText style={{ fontWeight: 500 }}>{note.title}</KText>
         ) : (

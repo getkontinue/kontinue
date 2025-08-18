@@ -7,7 +7,7 @@ import { parseDate } from "@/localisation/dates"
 import { constants } from "@/theme/constants"
 
 import { KButton } from "./KButton"
-import { KPopup } from "./KPopup"
+import { KModal } from "./KModal"
 import { KText } from "./KText"
 
 export interface KDatePickerProps {
@@ -32,7 +32,7 @@ export function KDatePicker({ initialDate, onChange, trigger, disabled = false }
   }
 
   return (
-    <KPopup
+    <KModal
       trigger={trigger}
       disabled={disabled}
       onOpen={() => setIsVisible(true)}
@@ -48,7 +48,7 @@ export function KDatePicker({ initialDate, onChange, trigger, disabled = false }
           <KText>Confirm</KText>
         </KButton>
       </View>
-    </KPopup>
+    </KModal>
   )
 }
 

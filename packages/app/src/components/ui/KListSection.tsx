@@ -17,7 +17,7 @@ export function KListSection({ title, children }: KListSectionProps) {
   return (
     <View>
       {title && <KText style={styles.title}>{title}</KText>}
-      <View style={[styles.content, { backgroundColor: theme.grayScale[0], borderColor: theme.grayScaleAlpha[7] }]}>
+      <View style={[styles.content, { borderColor: theme.grayScaleAlpha[7] }]}>
         {Children.toArray(children).map((child, index) => {
           if (!isValidElement(child)) {
             return null

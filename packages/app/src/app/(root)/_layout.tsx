@@ -3,8 +3,6 @@ import { Stack } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import "react-native-reanimated"
 
-import { useMemo } from "react"
-
 import { useFonts } from "expo-font"
 
 import { LoadingScreen } from "@/components/screens/LoadingScreen"
@@ -20,21 +18,18 @@ export default function RootLayout() {
     SpaceMono: require("@/assets/fonts/SpaceMono-Regular.ttf"),
   })
   const theme = useTheme()
-  const rnTheme = useMemo(
-    () => ({
-      dark: false,
-      colors: {
-        primary: theme.accentScale[7],
-        background: theme.background,
-        card: theme.accentSurface,
-        text: theme.grayScale[10],
-        border: theme.grayScaleAlpha[7],
-        notification: theme.accentScale[10],
-      },
-      fonts: DefaultTheme.fonts,
-    }),
-    [theme],
-  )
+  const rnTheme = {
+    dark: false,
+    colors: {
+      primary: theme.accentScale[7],
+      background: theme.background,
+      card: theme.accentSurface,
+      text: theme.grayScale[10],
+      border: theme.grayScaleAlpha[7],
+      notification: theme.accentScale[10],
+    },
+    fonts: DefaultTheme.fonts,
+  }
 
   const me = useMe()
 

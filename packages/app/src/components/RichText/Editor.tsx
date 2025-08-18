@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react"
-import { StyleSheet, TouchableWithoutFeedback, useColorScheme } from "react-native"
+import { Pressable, StyleSheet, TouchableWithoutFeedback } from "react-native"
 
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { WebView } from "react-native-webview"
+
+import { useTheme } from "@/theme"
 
 import type { IncomingMessage, OutgoingMessage } from "./native/main"
 import type { EditorAction, EditorContent, EditorState, RichTextEditorProps } from "./shared"
@@ -11,13 +12,13 @@ import type { EditorAction, EditorContent, EditorState, RichTextEditorProps } fr
 const editorHtml = require("./native/editor-dist/index.html")
 
 export function Editor({ editorContent, setEditorContent, setEditorState, ref, scrollViewRef }: RichTextEditorProps) {
-  const safeAreaInsets = useSafeAreaInsets()
-  const colorScheme = useColorScheme()
+  const theme = useTheme()
 
   const opacity = useSharedValue(0)
   const webViewRef = useRef<WebView>(null)
 
-  const [height, setHeight] = useState<number | undefined>(undefined)
+  const [firstUpdate, setFirstUpdate] = useState(true)
+  const [height, setHeight] = useState<number>(0)
 
   const sendMessageToWebView = useCallback((message: IncomingMessage) => {
     webViewRef?.current?.postMessage(JSON.stringify(message))
@@ -29,6 +30,7 @@ export function Editor({ editorContent, setEditorContent, setEditorState, ref, s
         sendMessageToWebView({ kind: "action", payload: action })
       },
       setEditorContent: (content: EditorContent) => {
+        setFirstUpdate(true)
         sendMessageToWebView({ kind: "initialContent", payload: content.json })
       },
     }
@@ -37,7 +39,6 @@ export function Editor({ editorContent, setEditorContent, setEditorState, ref, s
   const style = useAnimatedStyle(() => {
     return {
       flex: 1,
-      paddingBottom: safeAreaInsets.bottom,
       opacity: opacity.value,
     }
   })
@@ -46,22 +47,22 @@ export function Editor({ editorContent, setEditorContent, setEditorState, ref, s
     sendMessageToWebView({
       kind: "style",
       payload: {
-        color: colorScheme === "dark" ? "#fff" : "#000",
+        color: theme.appearance === "dark" ? "#fff" : "#000",
       },
     })
-  }, [colorScheme, sendMessageToWebView])
+  }, [theme.appearance, sendMessageToWebView])
 
   return (
-    <Animated.View style={style}>
-      <TouchableWithoutFeedback
-        onPress={() => {
-          sendMessageToWebView({ kind: "editor", payload: "focus" })
-        }}
-      >
+    <TouchableWithoutFeedback
+      onPress={() => {
+        sendMessageToWebView({ kind: "editor", payload: "focus" })
+      }}
+    >
+      <Animated.View style={style}>
         <WebView
           ref={webViewRef}
           style={[styles.webview, { height }]}
-          containerStyle={{ flex: height ? 0 : 1, height }}
+          containerStyle={{ height }}
           originWhitelist={["*"]}
           scrollEnabled={false}
           cacheEnabled={true}
@@ -74,7 +75,7 @@ export function Editor({ editorContent, setEditorContent, setEditorState, ref, s
             sendMessageToWebView({
               kind: "style",
               payload: {
-                color: colorScheme === "dark" ? "#fff" : "#000",
+                color: theme.appearance === "dark" ? "#fff" : "#000",
               },
             })
           }}
@@ -82,18 +83,26 @@ export function Editor({ editorContent, setEditorContent, setEditorState, ref, s
             const webViewMessage = JSON.parse(event.nativeEvent.data) as OutgoingMessage
             if (webViewMessage.kind === "editorInitialised") {
               setHeight(webViewMessage.bodyHeight)
-            }
-            if (webViewMessage.kind === "editorStateUpdate") {
+            } else if (webViewMessage.kind === "editorStateUpdate") {
               setEditorState(webViewMessage.payload as EditorState)
             } else if (webViewMessage.kind === "editorContentUpdate") {
-              const didIncreaseHeight = webViewMessage.bodyHeight > (height || 0)
               setHeight(webViewMessage.bodyHeight)
-              setEditorContent(webViewMessage.payload as EditorContent)
-              if (didIncreaseHeight) {
-                scrollViewRef.current?.scrollTo({
-                  y: webViewMessage.bodyHeight,
-                  animated: true,
-                })
+              setEditorContent(webViewMessage.payload.content as EditorContent)
+              setEditorState(webViewMessage.payload.state as EditorState)
+
+              if (firstUpdate) {
+                setFirstUpdate(false)
+                return
+              }
+
+              const position = webViewMessage.payload.state.cursorPosition
+              if (position.bottom + 200 >= webViewMessage.bodyHeight) {
+                setTimeout(() => {
+                  scrollViewRef.current?.scrollTo({
+                    y: webViewMessage.bodyHeight,
+                    animated: true,
+                  })
+                }, 0)
               }
             } else if (webViewMessage.kind === "error") {
               console.error("Editor error:", webViewMessage.payload)
@@ -102,14 +111,11 @@ export function Editor({ editorContent, setEditorContent, setEditorState, ref, s
           injectedJavaScriptBeforeContentLoaded={`window.initialContent = ${JSON.stringify(editorContent?.json || {})};`}
           source={editorHtml}
         />
-      </TouchableWithoutFeedback>
-    </Animated.View>
+      </Animated.View>
+    </TouchableWithoutFeedback>
   )
 }
 
 const styles = StyleSheet.create({
-  webview: {
-    flex: 1,
-    backgroundColor: "transparent",
-  },
+  webview: {},
 })

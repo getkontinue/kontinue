@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react"
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
+import { useEffect, useRef, useState } from "react"
+import { Dimensions, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
-import { useHeaderHeight } from "@react-navigation/elements"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
-
+import { usePlatformScrollInsets } from "@/hooks/usePlatformScrollInsets"
 import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
 import { constants } from "@/theme"
-import { select } from "@/util/display"
+import { useKeyboard } from "@/util/keyboard"
 import { stableStringify } from "@/util/stableStringify"
 
 import { Editor } from "./Editor"
 import type { EditorContent, EditorRef, EditorState } from "./shared"
-import { Toolbar } from "./Toolbar"
+import { Toolbar, ToolbarHeight } from "./Toolbar"
+
+const { height } = Dimensions.get("window")
 
 interface RichTextProps {
   content?: Record<string, any>
@@ -20,8 +20,8 @@ interface RichTextProps {
 }
 
 export function RichText({ content, text, onChange }: RichTextProps) {
-  const headerHeight = useHeaderHeight()
-  const safeAreaInsets = useSafeAreaInsets()
+  const scrollInsets = usePlatformScrollInsets()
+  const keyboard = useKeyboard()
 
   const lastHash = useRef<string>(stableStringify(content || {}))
   const currentHash = useRef<string>(stableStringify(content || {}))
@@ -55,62 +55,61 @@ export function RichText({ content, text, onChange }: RichTextProps) {
     }
   }, [content, text])
 
-  const handleContentChange = useCallback(
-    (newContent: EditorContent) => {
-      const newHash = stableStringify(newContent.json)
+  const handleContentChange = (newContent: EditorContent) => {
+    const newHash = stableStringify(newContent.json)
 
-      if (newHash !== currentHash.current) {
-        currentHash.current = newHash
+    if (newHash !== currentHash.current) {
+      currentHash.current = newHash
 
-        setEditorContent(newContent)
-        onChange?.({
-          json: newContent.json,
-          text: newContent.text,
-        })
-      }
-    },
-    [onChange],
-  )
+      setEditorContent(newContent)
+      onChange?.({
+        json: newContent.json,
+        text: newContent.text,
+      })
+    }
+  }
 
-  const handleStateChange = useCallback((newState: EditorState) => {
+  const handleStateChange = (newState: EditorState) => {
     setEditorState(newState)
-  }, [])
+  }
 
   return (
     <View style={styles.container}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <KeyboardAvoidingView style={{ height }} behavior="padding">
         <ScrollView
           ref={scrollViewRef}
-          style={styles.scrollContainer}
-          contentContainerStyle={{
-            paddingTop: select({ mobile: headerHeight + TopTabsHeight, desktop: TopTabsHeight }),
-            paddingBottom: safeAreaInsets.bottom + constants.spacing[3],
-            // flex: 1,
-          }}
+          style={[styles.scrollContainer, Platform.select({ web: { marginTop: scrollInsets.top + TopTabsHeight } })]}
+          contentContainerStyle={Platform.select({
+            native: {
+              minHeight: height,
+              paddingTop: scrollInsets.top + TopTabsHeight,
+              paddingBottom: keyboard.isVisible ? ToolbarHeight : scrollInsets.bottom,
+            },
+            web: {
+              flex: 1,
+            },
+          })}
           scrollIndicatorInsets={{
-            top: headerHeight + TopTabsHeight,
+            top: scrollInsets.top + TopTabsHeight,
+            bottom: keyboard.isVisible ? ToolbarHeight : scrollInsets.bottom,
           }}
         >
-          <View style={styles.editor}>
-            <Editor
-              scrollViewRef={scrollViewRef}
-              ref={editorRef}
-              editorContent={editorContent}
-              editorState={editorState}
-              setEditorState={handleStateChange}
-              setEditorContent={handleContentChange}
-            />
-          </View>
+          <Editor
+            scrollViewRef={scrollViewRef}
+            ref={editorRef}
+            editorContent={editorContent}
+            editorState={editorState}
+            setEditorState={handleStateChange}
+            setEditorContent={handleContentChange}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
-      <KeyboardAvoidingView behavior="padding" style={{ position: "static", bottom: 0, left: 0, right: 0 }}>
-        <Toolbar
-          editorState={editorState}
-          onAction={(action) => {
-            editorRef.current?.triggerEditorAction(action)
-          }}
-        />
-      </KeyboardAvoidingView>
+      <Toolbar
+        editorState={editorState}
+        onAction={(action) => {
+          editorRef.current?.triggerEditorAction(action)
+        }}
+      />
     </View>
   )
 }
@@ -121,10 +120,6 @@ const styles = StyleSheet.create({
   },
   scrollContainer: {
     flex: 1,
-    paddingVertical: constants.spacing[1],
     paddingHorizontal: constants.spacing[2],
-  },
-  editor: {
-    flex: 1,
   },
 })

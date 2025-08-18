@@ -1,6 +1,6 @@
 use axum::{
     Extension, Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     middleware::from_fn_with_state,
 };
 use chrono::{DateTime, Utc};
@@ -38,24 +38,43 @@ pub struct NotificationResponse {
     pub updated_at: DateTime<Utc>,
 }
 
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct PaginatedNotificationResponse {
+    pub notifications: Vec<NotificationResponse>,
+    pub next_page_available: bool,
+    pub prev_page_available: bool,
+    pub page: i64,
+    pub total_pages: i64,
+    pub total_count: i64,
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct PaginatedNotificationParams {
+    pub page: Option<i64>,
+}
+
 #[utoipa::path(
     get,
     path = "/",
     tag = "Notification",
     description = "List all notifications for the current user in the workspace.",
-    responses((status = 200, body = [NotificationResponse], description = "List of notifications"))
+    params(("page" = i32, Query, description = "Page number for pagination")),
+    responses((status = 200, body = PaginatedNotificationResponse, description = "List of notifications"))
 )]
 async fn list_notifications(
     Extension(user): Extension<SessionUser>,
     State(state): State<SharedState>,
-) -> Result<Json<Vec<NotificationResponse>>, AppError> {
+    Query(query_params): Query<PaginatedNotificationParams>,
+) -> Result<Json<PaginatedNotificationResponse>, AppError> {
     let db = state.db.get().await.unwrap();
+
+    let page = query_params.page.unwrap_or(1);
 
     let rows = db
         .query(
             "SELECT id, recipient_id, subject, content, notification_type, path, data, sent, sent_at, seen, created_at, updated_at
-             FROM notifications 
-             WHERE wid = $1 AND recipient_id = $2 
+             FROM notifications
+             WHERE wid = $1 AND recipient_id = $2
              ORDER BY created_at DESC",
             &[&user.wid, &user.id],
         )
@@ -64,6 +83,21 @@ async fn list_notifications(
             tracing::error!("Failed to list notifications: {e}");
             AppError::InternalServerError("Failed to list notifications")
         })?;
+
+    let total_count: i64 = db
+        .query_one(
+            "SELECT COUNT(*) FROM notifications WHERE wid = $1 AND recipient_id = $2",
+            &[&user.wid, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to count notifications: {e}");
+            AppError::InternalServerError("Failed to count notifications")
+        })?
+        .get(0);
+    let total_pages = (total_count as f64 / 20.0).ceil() as i64;
+    let next_page_available = page < total_pages;
+    let prev_page_available = page > 1;
 
     let mut notifications = Vec::with_capacity(rows.len());
     for row in rows {
@@ -83,7 +117,14 @@ async fn list_notifications(
         });
     }
 
-    Ok(Json(notifications))
+    Ok(Json(PaginatedNotificationResponse {
+        notifications,
+        next_page_available,
+        prev_page_available,
+        page,
+        total_pages,
+        total_count,
+    }))
 }
 
 #[utoipa::path(
@@ -108,8 +149,8 @@ async fn mark_notification_seen(
 
     let result = db
         .execute(
-            "UPDATE notifications 
-             SET seen = true, updated_at = NOW() 
+            "UPDATE notifications
+             SET seen = true, updated_at = NOW()
              WHERE id = $1 AND wid = $2 AND recipient_id = $3",
             &[&id, &user.wid, &user.id],
         )

@@ -1,6 +1,7 @@
 use axum::{Extension, Json, extract::State, middleware::from_fn_with_state};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
@@ -39,6 +40,7 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
 pub struct WorkspaceResponse {
     pub id: Uuid,
     pub name: String,
+    pub settings: Option<Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -61,7 +63,7 @@ async fn get_workspaces(
     let db = state.db.get().await.unwrap();
     let rows = db
         .query(
-            "SELECT id, name, created_at, updated_at FROM workspaces WHERE id = ANY($1)",
+            "SELECT id, name, settings, created_at, updated_at FROM workspaces WHERE id = ANY($1)",
             &[&roles],
         )
         .await
@@ -75,6 +77,7 @@ async fn get_workspaces(
         workspaces.push(WorkspaceResponse {
             id: row.get("id"),
             name: row.get("name"),
+            settings: row.get("settings"),
             created_at: row.get("created_at"),
             updated_at: row.get("updated_at"),
         });
@@ -114,7 +117,7 @@ async fn create_workspace(
 
     let row = tx
         .query_one(
-            "INSERT INTO workspaces (id, name) VALUES ($1, $2) RETURNING id, name, created_at, updated_at",
+            "INSERT INTO workspaces (id, name) VALUES ($1, $2) RETURNING id, name, settings, created_at, updated_at",
             &[&id, &payload.name],
         )
         .await
@@ -152,6 +155,7 @@ async fn create_workspace(
     Ok(Json(WorkspaceResponse {
         id: wid,
         name: row.get("name"),
+        settings: row.get("settings"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     }))
@@ -160,6 +164,7 @@ async fn create_workspace(
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct WorkspaceUpdateRequest {
     pub name: Option<String>,
+    pub settings: Option<Value>,
 }
 
 #[utoipa::path(
@@ -201,11 +206,16 @@ async fn update_workspace(
         params.push(name);
         idx += 1;
     }
+    if let Some(settings) = &payload.settings {
+        sets.push(format!("settings = ${idx}"));
+        params.push(settings);
+        idx += 1;
+    }
     if sets.is_empty() {
         return Err(AppError::BadRequest("No fields to update"));
     }
     let query = format!(
-        "UPDATE workspaces SET {} WHERE id = ${} RETURNING id, name, created_at, updated_at",
+        "UPDATE workspaces SET {} WHERE id = ${} RETURNING id, name, settings, created_at, updated_at",
         sets.join(", "),
         idx
     );
@@ -218,6 +228,7 @@ async fn update_workspace(
     Ok(Json(WorkspaceResponse {
         id,
         name: row.get("name"),
+        settings: row.get("settings"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
     }))

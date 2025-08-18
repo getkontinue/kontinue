@@ -1,17 +1,26 @@
+import { useAccentColor, useSelectedColorScheme } from "@/storage/appearance"
+
 import { TextContext } from "./contexts/TextContext"
 import { type Theme, ThemeContext } from "./contexts/ThemeContext"
 import { generateRadixColors } from "./generateColors"
 import { useColorScheme } from "./useColorScheme"
 
-export function ThemeProvider({ accent, children }: { accent: string; children: React.ReactNode }) {
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [colorSchemeQuery] = useSelectedColorScheme()
+  const selectedColorScheme = colorSchemeQuery.data ?? "system"
   const colorScheme = useColorScheme()
+  const resolvedColorScheme = selectedColorScheme === "system" ? colorScheme : selectedColorScheme
+
+  const [accentColorQuery] = useAccentColor()
+  const accentColor = accentColorQuery.data ?? "#007AFF"
+
   const themeColors: Theme = generateRadixColors({
-    appearance: colorScheme ?? "light",
-    accent: accent,
+    appearance: resolvedColorScheme ?? "light",
+    accent: accentColor,
     gray: "#000000",
-    background: colorScheme === "light" ? "#FFFFFF" : "#000000",
+    background: resolvedColorScheme === "light" ? "#FFFFFF" : "#000000",
   }) as Theme
-  themeColors.appearance = colorScheme ?? "light"
+  themeColors.appearance = resolvedColorScheme ?? "light"
 
   return (
     <ThemeContext.Provider value={themeColors}>

@@ -1,4 +1,8 @@
-use axum::{Extension, Json, extract::State, middleware::from_fn_with_state};
+use axum::{
+    Extension, Json,
+    extract::{Query, State},
+    middleware::from_fn_with_state,
+};
 use axum_client_ip::ClientIp;
 use axum_extra::{TypedHeader, extract::CookieJar, headers::UserAgent};
 use cookie::{Cookie, SameSite, time::Duration};
@@ -12,7 +16,10 @@ use uuid::Uuid;
 use crate::{
     SharedState,
     middlewares::{self, auth::OptWidSessionUser},
-    utils::{errors::AppError, tokens::TokenClaims},
+    utils::{
+        errors::AppError,
+        tokens::{TokenClaims, generate_email_verification_token, verify_email_verification_token},
+    },
 };
 
 use crate::ext::row_ext::RowExt;
@@ -23,6 +30,9 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
             OpenApiRouter::new()
                 .routes(routes!(get_me))
                 .routes(routes!(update_user))
+                .routes(routes!(update_email))
+                .routes(routes!(update_password))
+                .routes(routes!(update_avatar))
                 .routes(routes!(delete_user))
                 .routes(routes!(signout_user))
                 .route_layer(from_fn_with_state(state.clone(), middlewares::auth_opt_wid)),
@@ -30,7 +40,8 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
         .merge(
             OpenApiRouter::new()
                 .routes(routes!(create_user))
-                .routes(routes!(signin_user)),
+                .routes(routes!(signin_user))
+                .routes(routes!(verify_email)),
         )
 }
 
@@ -343,10 +354,96 @@ async fn create_user(
             AppError::InternalServerError("Failed to create user session")
         })?;
 
+    // Create a personal workspace for the user
+    let workspace_id = uuid::Uuid::new_v4();
+    let workspace_name = format!("{}'s Workspace", payload.name);
+
+    tx.execute(
+        "INSERT INTO workspaces (id, name) VALUES ($1, $2)",
+        &[&workspace_id, &workspace_name],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to create workspace: {e}");
+        AppError::InternalServerError("Failed to create workspace")
+    })?;
+
+    // Set user as owner of the workspace
+    tx.execute(
+        "INSERT INTO user_roles (user_id, wid, role) VALUES ($1, $2, $3)",
+        &[&inserted_id, &workspace_id, &"owner"],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to create user role: {e}");
+        AppError::InternalServerError("Failed to create user role")
+    })?;
+
+    // Update user's current_workspace
+    tx.execute(
+        "UPDATE users SET current_workspace = $1 WHERE id = $2",
+        &[&workspace_id, &inserted_id],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to update user workspace: {e}");
+        AppError::InternalServerError("Failed to update user workspace")
+    })?;
+
+    // Create email verification notification
+    let api_base_url = state
+        .settings
+        .get_string("api.base_url")
+        .unwrap_or_else(|_| "http://localhost:3000".to_string());
+
+    // Generate JWT token for email verification
+    let verification_token =
+        generate_email_verification_token(inserted_id, &payload.email, workspace_id, &jwt_secret)
+            .map_err(|e| {
+            tracing::error!("Failed to generate verification token: {e}");
+            AppError::InternalServerError("Failed to generate verification token")
+        })?;
+
+    let verification_link = format!(
+        "{}/users/verify-email?token={}",
+        api_base_url, verification_token
+    );
+
+    // Create notification with verification link
+    tx.execute(
+        "INSERT INTO notifications (
+            wid, recipient_id, subject, content, notification_type,
+            in_app, via_email, via_push, cta_text, cta_link
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        &[
+            &workspace_id,
+            &inserted_id,
+            &"Verify your email address",
+            &"Please verify your email address to continue using Kontinue. Click the button below to verify your email.",
+            &"email_verification",
+            &false, // in_app - don't show in app
+            &true,  // via_email - only send via email
+            &false, // via_push - don't send push
+            &"Verify Email",
+            &verification_link,
+        ],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to create email verification notification: {e}");
+        AppError::InternalServerError("Failed to create notification")
+    })?;
+
     tx.commit().await.map_err(|e| {
         tracing::error!("Failed to commit transaction: {e}");
         AppError::InternalServerError("Failed to commit transaction")
     })?;
+
+    tracing::info!(
+        "User registered and email verification notification created for {} ({})",
+        inserted_id,
+        payload.email
+    );
 
     let is_dev = state.settings.get_bool("dev").unwrap_or(false);
     let cjar = jar.add(
@@ -367,7 +464,7 @@ async fn create_user(
             email: payload.email.clone(),
             email_verified: false,
             email_verified_at: None,
-            current_workspace: None,
+            current_workspace: Some(workspace_id),
             avatar: None,
             created_at: created_user.get::<&str, DateTime<Utc>>("created_at"),
             updated_at: created_user.get::<&str, DateTime<Utc>>("updated_at"),
@@ -488,4 +585,271 @@ async fn delete_user(
             AppError::InternalServerError("Failed to delete user")
         })?;
     Ok(())
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct UserEmailUpdateRequest {
+    pub email: String,
+}
+
+#[derive(utoipa::ToSchema, Deserialize, Serialize)]
+pub struct UserEmailUpdateResponse {
+    pub id: Uuid,
+    pub email: String,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[utoipa::path(
+    patch,
+    path = "/email",
+    summary = "Update user email",
+    description = "Updates the current user's email address.",
+    request_body = UserEmailUpdateRequest,
+    responses(
+        (status = 200, description = "Email updated", body = UserEmailUpdateResponse)
+    )
+)]
+async fn update_email(
+    Extension(user): Extension<OptWidSessionUser>,
+    State(state): State<SharedState>,
+    Json(payload): Json<UserEmailUpdateRequest>,
+) -> Result<Json<UserEmailUpdateResponse>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Check if email already exists
+    let existing_user = db
+        .query_opt(
+            "SELECT id FROM users WHERE email = $1 AND id != $2",
+            &[&payload.email, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to check existing email: {e}");
+            AppError::InternalServerError("Failed to check existing email")
+        })?;
+
+    if existing_user.is_some() {
+        return Err(AppError::BadRequest("Email already exists"));
+    }
+
+    let updated = db
+        .query_one(
+            "UPDATE users SET email = $1, updated_at = NOW() WHERE id = $2 RETURNING id, email, updated_at",
+            &[&payload.email, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to update email: {e}");
+            AppError::InternalServerError("Failed to update email")
+        })?;
+
+    Ok(Json(UserEmailUpdateResponse {
+        id: user.id,
+        email: updated.get("email"),
+        updated_at: updated.get("updated_at"),
+    }))
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct UserPasswordUpdateRequest {
+    pub current_password: String,
+    pub new_password: String,
+}
+
+#[derive(utoipa::ToSchema, Deserialize, Serialize)]
+pub struct UserPasswordUpdateResponse {
+    pub id: Uuid,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[utoipa::path(
+    patch,
+    path = "/password",
+    summary = "Update user password",
+    description = "Updates the current user's password after verifying the current password.",
+    request_body = UserPasswordUpdateRequest,
+    responses(
+        (status = 200, description = "Password updated", body = UserPasswordUpdateResponse)
+    )
+)]
+async fn update_password(
+    Extension(user): Extension<OptWidSessionUser>,
+    State(state): State<SharedState>,
+    Json(payload): Json<UserPasswordUpdateRequest>,
+) -> Result<Json<UserPasswordUpdateResponse>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Verify current password
+    let user_row = db
+        .query_one("SELECT password FROM users WHERE id = $1", &[&user.id])
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get user password: {e}");
+            AppError::InternalServerError("Failed to get user password")
+        })?;
+
+    let current_hashed_password: String = user_row.get("password");
+    bcrypt::verify(&payload.current_password, &current_hashed_password).map_err(|e| {
+        tracing::error!("Invalid current password: {e}");
+        AppError::BadRequest("Invalid current password")
+    })?;
+
+    // Hash new password
+    let new_hashed_password = bcrypt::hash(&payload.new_password, bcrypt::DEFAULT_COST)
+        .map_err(|_| AppError::InternalServerError("Failed to hash password"))?;
+
+    let updated = db
+        .query_one(
+            "UPDATE users SET password = $1, updated_at = NOW() WHERE id = $2 RETURNING id, updated_at",
+            &[&new_hashed_password, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to update password: {e}");
+            AppError::InternalServerError("Failed to update password")
+        })?;
+
+    Ok(Json(UserPasswordUpdateResponse {
+        id: user.id,
+        updated_at: updated.get("updated_at"),
+    }))
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct UserAvatarUpdateRequest {
+    pub avatar: Option<String>,
+}
+
+#[derive(utoipa::ToSchema, Deserialize, Serialize)]
+pub struct UserAvatarUpdateResponse {
+    pub id: Uuid,
+    pub avatar: Option<String>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[utoipa::path(
+    patch,
+    path = "/avatar",
+    summary = "Update user avatar",
+    description = "Updates the current user's avatar URL.",
+    request_body = UserAvatarUpdateRequest,
+    responses(
+        (status = 200, description = "Avatar updated", body = UserAvatarUpdateResponse)
+    )
+)]
+async fn update_avatar(
+    Extension(user): Extension<OptWidSessionUser>,
+    State(state): State<SharedState>,
+    Json(payload): Json<UserAvatarUpdateRequest>,
+) -> Result<Json<UserAvatarUpdateResponse>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    let updated = db
+        .query_one(
+            "UPDATE users SET avatar = $1, updated_at = NOW() WHERE id = $2 RETURNING id, avatar, updated_at",
+            &[&payload.avatar, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to update avatar: {e}");
+            AppError::InternalServerError("Failed to update avatar")
+        })?;
+
+    Ok(Json(UserAvatarUpdateResponse {
+        id: user.id,
+        avatar: updated.get("avatar"),
+        updated_at: updated.get("updated_at"),
+    }))
+}
+
+#[derive(Deserialize)]
+struct VerifyEmailQuery {
+    token: String,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+struct VerifyEmailResponse {
+    message: String,
+    success: bool,
+}
+
+#[utoipa::path(
+    get,
+    path = "/verify-email",
+    summary = "Verify email address",
+    description = "Verifies a user's email address using a JWT token sent via email.",
+    params(
+        ("token" = String, Query, description = "JWT verification token")
+    ),
+    responses(
+        (status = 200, description = "Email verified successfully", body = VerifyEmailResponse),
+        (status = 400, description = "Invalid or expired token"),
+        (status = 404, description = "User not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
+async fn verify_email(
+    State(state): State<SharedState>,
+    Query(params): Query<VerifyEmailQuery>,
+) -> Result<Json<VerifyEmailResponse>, AppError> {
+    let jwt_secret = state
+        .settings
+        .get_string("jwt.secret")
+        .unwrap_or_else(|_| "secret".to_string());
+
+    // Verify the JWT token
+    let claims = verify_email_verification_token(&params.token, &jwt_secret).map_err(|e| {
+        tracing::error!("Failed to verify email verification token: {e}");
+        AppError::BadRequest("Invalid or expired verification token")
+    })?;
+
+    let db = state.db.get().await.map_err(|e| {
+        tracing::error!("Failed to get database connection: {e}");
+        AppError::InternalServerError("Database connection failed")
+    })?;
+
+    // Check if user exists and get current verification status
+    let user = db
+        .query_opt(
+            "SELECT id, email, email_verified FROM users WHERE id = $1",
+            &[&claims.user_id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to fetch user: {e}");
+            AppError::InternalServerError("Failed to fetch user")
+        })?;
+
+    let user = user.ok_or_else(|| AppError::NotFound("User not found"))?;
+
+    let is_verified: bool = user.get("email_verified");
+
+    if is_verified {
+        return Ok(Json(VerifyEmailResponse {
+            message: "Email already verified".to_string(),
+            success: true,
+        }));
+    }
+
+    // Mark user's email as verified
+    db.execute(
+        "UPDATE users SET email_verified = true, email_verified_at = NOW(), updated_at = NOW() WHERE id = $1",
+        &[&claims.user_id],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to update user verification status: {e}");
+        AppError::InternalServerError("Failed to update verification status")
+    })?;
+
+    tracing::info!(
+        "Email verified for user {} ({})",
+        claims.user_id,
+        claims.email
+    );
+
+    Ok(Json(VerifyEmailResponse {
+        message: "Email verified successfully".to_string(),
+        success: true,
+    }))
 }

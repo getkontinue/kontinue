@@ -22,23 +22,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/notes/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Search notes by content using regex pattern in the current workspace. */
-        post: operations["search_notes"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/notes/{id}": {
         parameters: {
             query?: never;
@@ -420,6 +403,46 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/users/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update user avatar
+         * @description Updates the current user's avatar URL.
+         */
+        patch: operations["update_avatar"];
+        trace?: never;
+    };
+    "/users/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update user email
+         * @description Updates the current user's email address.
+         */
+        patch: operations["update_email"];
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -438,6 +461,26 @@ export type paths = {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/users/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update user password
+         * @description Updates the current user's password after verifying the current password.
+         */
+        patch: operations["update_password"];
         trace?: never;
     };
     "/users/register": {
@@ -699,7 +742,7 @@ export type components = {
             content_json?: unknown;
             /** Format: date-time */
             end_date?: string | null;
-            priority?: string | null;
+            priority?: null | components["schemas"]["NotePriority"];
             /** Format: date-time */
             start_date?: string | null;
         };
@@ -722,12 +765,34 @@ export type components = {
             /** Format: date-time */
             updated_at: string;
         };
+        PaginatedNoteResponse: {
+            next_page_available: boolean;
+            notes: components["schemas"]["NoteResponse"][];
+            /** Format: int64 */
+            page: number;
+            prev_page_available: boolean;
+            /** Format: int64 */
+            total_count: number;
+            /** Format: int64 */
+            total_pages: number;
+        };
+        PaginatedNotificationResponse: {
+            next_page_available: boolean;
+            notifications: components["schemas"]["NotificationResponse"][];
+            /** Format: int64 */
+            page: number;
+            prev_page_available: boolean;
+            /** Format: int64 */
+            total_count: number;
+            /** Format: int64 */
+            total_pages: number;
+        };
         ProjectCreateRequest: {
             color: string;
             description: string;
-            title: string;
             /** Format: uuid */
-            wid: string;
+            id?: string | null;
+            title: string;
         };
         ProjectLaneCreateRequest: {
             color: string;
@@ -786,9 +851,6 @@ export type components = {
             /** Format: uuid */
             related_note_id: string;
         };
-        SearchNotesRequest: {
-            query: string;
-        };
         SignedUploadUrlResponse: {
             headers: {
                 [key: string]: string;
@@ -797,6 +859,26 @@ export type components = {
             media_id: string;
             method: string;
             upload_url: string;
+        };
+        UserAvatarUpdateRequest: {
+            avatar?: string | null;
+        };
+        UserAvatarUpdateResponse: {
+            avatar?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        UserEmailUpdateRequest: {
+            email: string;
+        };
+        UserEmailUpdateResponse: {
+            email: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         UserLoginRequest: {
             email: string;
@@ -826,6 +908,16 @@ export type components = {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        UserPasswordUpdateRequest: {
+            current_password: string;
+            new_password: string;
+        };
+        UserPasswordUpdateResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         UserRegisterRequest: {
             email: string;
@@ -873,11 +965,13 @@ export type components = {
             /** Format: uuid */
             id: string;
             name: string;
+            settings?: unknown;
             /** Format: date-time */
             updated_at: string;
         };
         WorkspaceUpdateRequest: {
             name?: string | null;
+            settings?: unknown;
         };
     };
     responses: never;
@@ -890,7 +984,14 @@ export type $defs = Record<string, never>;
 export interface operations {
     list_notes: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Page number for pagination */
+                page: number;
+                /** @description Search query for note title or content */
+                term?: string;
+                /** @description Filter notes by project ID */
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -903,7 +1004,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NoteResponse"][];
+                    "application/json": components["schemas"]["PaginatedNoteResponse"];
                 };
             };
         };
@@ -936,30 +1037,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    search_notes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SearchNotesRequest"];
-            };
-        };
-        responses: {
-            /** @description List of matching notes */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NoteResponse"][];
-                };
             };
         };
     };
@@ -1431,7 +1508,10 @@ export interface operations {
     };
     list_notifications: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Page number for pagination */
+                page: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1444,7 +1524,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationResponse"][];
+                    "application/json": components["schemas"]["PaginatedNotificationResponse"];
                 };
             };
         };
@@ -1968,6 +2048,54 @@ export interface operations {
             };
         };
     };
+    update_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAvatarUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Avatar updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAvatarUpdateResponse"];
+                };
+            };
+        };
+    };
+    update_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEmailUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Email updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserEmailUpdateResponse"];
+                };
+            };
+        };
+    };
     get_me: {
         parameters: {
             query?: never;
@@ -1984,6 +2112,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserMeResponse"];
+                };
+            };
+        };
+    };
+    update_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPasswordUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Password updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPasswordUpdateResponse"];
                 };
             };
         };

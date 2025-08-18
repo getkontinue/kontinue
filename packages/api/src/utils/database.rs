@@ -1,7 +1,7 @@
-use deadpool_postgres::Pool;
+use deadpool_postgres::{Object, Pool};
 use tracing::{error, info, warn};
 
-use crate::schemas::*;
+use crate::{schemas::*, utils::errors::AppError};
 
 pub struct DatabaseManager {
     pool: Pool,

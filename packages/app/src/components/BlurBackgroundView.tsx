@@ -1,17 +1,29 @@
-import { StyleSheet } from "react-native"
+import { Platform, StyleSheet, View } from "react-native"
 
 import { BlurView } from "expo-blur"
 
-import { select } from "@/util/display"
+import { useTheme } from "@/theme"
 
 export function BlurBackgroundView() {
+  const theme = useTheme()
+
+  if (Platform.OS === "web") {
+    return (
+      <View
+        style={[
+          StyleSheet.absoluteFillObject,
+          {
+            backgroundColor: theme.background,
+          },
+        ]}
+      />
+    )
+  }
+
   return (
     <BlurView
-      tint="systemChromeMaterial"
-      intensity={select({
-        desktop: 20,
-        mobile: 100,
-      })}
+      tint={theme.appearance === "light" ? "systemChromeMaterialLight" : "systemChromeMaterialDark"}
+      intensity={50}
       style={[
         StyleSheet.absoluteFillObject,
         {

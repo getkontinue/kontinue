@@ -1,5 +1,5 @@
 import { Editor } from "@tiptap/core"
-import Image from "@tiptap/extension-image"
+// import Image from "@tiptap/extension-image"
 import { StarterKit } from "@tiptap/starter-kit"
 
 import {
@@ -18,7 +18,10 @@ export type OutgoingMessage =
     }
   | {
       kind: "editorContentUpdate"
-      payload: EditorContent
+      payload: {
+        content: EditorContent
+        state: EditorState
+      }
       bodyHeight: number
     }
   | { kind: "editorInitialised"; bodyHeight: number }
@@ -52,7 +55,7 @@ function updateStyles(styles: Record<string, string>) {
 try {
   const editor = new Editor({
     element: document.getElementById("editor")!,
-    extensions: [StarterKit, Image],
+    extensions: [StarterKit],
     content: (window as any).initialContent || "",
     onCreate: () => {
       sendMessageFromWebView({ kind: "editorInitialised", bodyHeight: document.body.scrollHeight })
@@ -66,7 +69,10 @@ try {
     onUpdate: ({ editor }) => {
       sendMessageFromWebView({
         kind: "editorContentUpdate",
-        payload: getEditorContent(editor),
+        payload: {
+          content: getEditorContent(editor),
+          state: getEditorState(editor),
+        },
         bodyHeight: document.body.scrollHeight,
       })
     },

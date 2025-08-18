@@ -1,0 +1,104 @@
+diff --git a/Users/bjoern/code/kontinue/src/kontinue/node_modules/reanimated-color-picker/.bun-tag-e8432d680132c1e9 b/.bun-tag-e8432d680132c1e9
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/lib/commonjs/ColorPicker.js b/lib/commonjs/ColorPicker.js
+index 68bb2ab2c55dcbd07e9f4f290797f2e75b89164c..ee4ea139af62a4cf7141470d77be3632cbcbc0e8 100644
+--- a/lib/commonjs/ColorPicker.js
++++ b/lib/commonjs/ColorPicker.js
+@@ -8,6 +8,7 @@ var _react = _interopRequireWildcard(require('react'));
+ var _reactNative = require('react-native');
+ var _reactNativeGestureHandler = require('react-native-gesture-handler');
+ var _reactNativeReanimated = require('react-native-reanimated');
++var _reactNativeWorklets = require('react-native-worklets');
+ var _index = _interopRequireDefault(require('./colorKit/index'));
+ var _AppContext = require('./AppContext');
+ var _utils = require('./utils');
+@@ -39,13 +40,6 @@ function _interopRequireWildcard(e, r) {
+ if (_utils.isWeb) {
+   // @ts-expect-error no global
+   if (!global.setImmediate) global.setImmediate = setTimeout;
+-  try {
+-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+-    const { enableExperimentalWebImplementation } = require('react-native-gesture-handler');
+-    enableExperimentalWebImplementation(true);
+-  } catch (error) {
+-    // ignore
+-  }
+ }
+ const ColorPicker = /*#__PURE__*/ (0, _react.forwardRef)(
+   (
+@@ -123,7 +117,7 @@ const ColorPicker = /*#__PURE__*/ (0, _react.forwardRef)(
+       if (!onComplete && !onCompleteJS) return;
+       const colorObject = returnedResults(color);
+       if (onComplete) onComplete(colorObject);
+-      if (onCompleteJS) (0, _reactNativeReanimated.runOnJS)(onCompleteJS)(colorObject);
++      if (onCompleteJS) (0, _reactNativeWorklets.runOnJS)(onCompleteJS)(colorObject);
+     };
+     const onGestureChange = color => {
+       'worklet';
+@@ -131,7 +125,7 @@ const ColorPicker = /*#__PURE__*/ (0, _react.forwardRef)(
+       if (!onChange && !onChangeJS) return;
+       const colorObject = returnedResults(color);
+       if (onChange) onChange(colorObject);
+-      if (onChangeJS) (0, _reactNativeReanimated.runOnJS)(onChangeJS)(colorObject);
++      if (onChangeJS) (0, _reactNativeWorklets.runOnJS)(onChangeJS)(colorObject);
+     };
+     const setColor = (color, duration = thumbAnimationDuration) => {
+       const { h, s, v, a } = _index.default.HSV(color).object(false);
+diff --git a/lib/module/ColorPicker.js b/lib/module/ColorPicker.js
+index d794693140afb0c837fab615cdbeca18d272defe..63f2e880eeb43093fdf1ae688626c5afa5996efe 100644
+--- a/lib/module/ColorPicker.js
++++ b/lib/module/ColorPicker.js
+@@ -1,20 +1,16 @@
+ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+ import { Text } from 'react-native';
+ import { GestureHandlerRootView } from 'react-native-gesture-handler';
+-import { runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
++
++
++import { useSharedValue, withTiming } from 'react-native-reanimated';
++import { runOnJS } from "react-native-worklets";
+ import colorKit from './colorKit/index';
+ import { PickerContextProvider } from './AppContext';
+ import { isWeb } from './utils';
+ if (isWeb) {
+   // @ts-expect-error no global
+   if (!global.setImmediate) global.setImmediate = setTimeout;
+-  try {
+-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+-    const { enableExperimentalWebImplementation } = require('react-native-gesture-handler');
+-    enableExperimentalWebImplementation(true);
+-  } catch (error) {
+-    // ignore
+-  }
+ }
+ const ColorPicker = /*#__PURE__*/ forwardRef(
+   (
+diff --git a/lib/src/ColorPicker.tsx b/lib/src/ColorPicker.tsx
+index 092044a60e073917531f7acc2c796f06b32e4195..157ee5037621107883778ef8e363e063efc67fca 100644
+--- a/lib/src/ColorPicker.tsx
++++ b/lib/src/ColorPicker.tsx
+@@ -1,7 +1,8 @@
+ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+ import { Text } from 'react-native';
+ import { GestureHandlerRootView } from 'react-native-gesture-handler';
+-import { runOnJS, useSharedValue, withTiming } from 'react-native-reanimated';
++import { useSharedValue, withTiming } from 'react-native-reanimated';
++import { runOnJS } from "react-native-worklets";
+ 
+ import colorKit from './colorKit/index';
+ import { PickerContextProvider } from './AppContext';
+@@ -13,13 +14,6 @@ import type { SupportedColorFormats } from './colorKit/types';
+ if (isWeb) {
+   // @ts-expect-error no global
+   if (!global.setImmediate) global.setImmediate = setTimeout;
+-  try {
+-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+-    const { enableExperimentalWebImplementation } = require('react-native-gesture-handler');
+-    enableExperimentalWebImplementation(true);
+-  } catch (error) {
+-    // ignore
+-  }
+ }
+ 
+ const ColorPicker = forwardRef<ColorPickerRef, ColorPickerProps>(
