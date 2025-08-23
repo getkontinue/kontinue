@@ -10,13 +10,12 @@ import {
 } from "react-native"
 
 import type { StyleProps } from "react-native-reanimated"
+import Animated from "react-native-reanimated"
 
 import { constants } from "@/theme/constants"
 import { TextContext } from "@/theme/contexts/TextContext"
 import type { Theme } from "@/theme/contexts/ThemeContext"
 import { useTheme } from "@/theme/useTheme"
-
-import { AnimatedView } from "./AnimatedView"
 
 type ButtonVariant = {
   view: {
@@ -150,6 +149,7 @@ export interface KButtonProps extends PressableProps {
   children: React.ReactNode
   variant?: Variant
   loading?: boolean
+  disabled?: boolean
   style?: ViewStyle
   size?: "regular" | "slot"
   align?: "center" | "left" | "right"
@@ -215,10 +215,10 @@ export function KButton({
         tabIndex={0}
         {...props}
       >
-        <AnimatedView statefulStyles={v.view} baseStyle={baseStyle} state={state}>
+        <Animated.View style={[baseStyle, v.view[state]]}>
           {loading ? null : children}
           <ActivityIndicator size="small" color={theme.accentContrast} style={{ display: loading ? "flex" : "none" }} />
-        </AnimatedView>
+        </Animated.View>
       </Pressable>
     </TextContext.Provider>
   )
@@ -233,11 +233,14 @@ const styles = StyleSheet.create({
     gap: constants.spacing[2],
     borderWidth: constants.borderWidths.thin,
     borderColor: "transparent",
-  } as ViewStyle,
+    transitionProperty: "all",
+    transitionDuration: "200ms",
+    transitionTimingFunction: "ease-out",
+  },
   text: {
     fontSize: constants.fontSizes[2],
     fontWeight: constants.fontWeights.regular,
     lineHeight: constants.lineHeights[2],
     letterSpacing: constants.letterSpacings[2],
-  } as TextStyle,
+  },
 })

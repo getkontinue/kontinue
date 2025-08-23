@@ -4,9 +4,10 @@ import type { ExtendedStackNavigationOptions } from "expo-router/build/layouts/S
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { BlurBackgroundView } from "@/components/BlurBackgroundView"
-import { KText } from "@/components/ui"
+import { useTheme } from "@/theme"
 
 export function useTabHeaderOptions() {
+  const theme = useTheme()
   const safeAreaInsets = useSafeAreaInsets()
 
   const headerOptions = {
@@ -16,17 +17,10 @@ export function useTabHeaderOptions() {
     },
     headerTransparent: true,
     headerBackTitle: "Back",
-    headerTitle: (props) => {
-      return (
-        <KText
-          style={{
-            fontSize: 18,
-            fontWeight: "bold",
-          }}
-        >
-          {props.children}
-        </KText>
-      )
+    headerTitleStyle: {
+      fontSize: 18,
+      fontWeight: "bold",
+      color: theme.grayScale[11],
     },
     headerBackground: () => <BlurBackgroundView />,
   } as ExtendedStackNavigationOptions

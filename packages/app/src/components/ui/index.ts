@@ -1,7 +1,7 @@
 export { KButton } from "./KButton"
 export { KCheckbox } from "./KCheckbox"
 export { KEditableText } from "./KEditableText"
-export { iconMap, KIcon } from "./KIcon"
+export { KIcon } from "./KIcon"
 export { KInput } from "./KInput"
 export { KLabel } from "./KLabel"
 export { KListItem } from "./KListItem"

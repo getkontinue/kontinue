@@ -1,5 +1,7 @@
 import { useContext } from "react"
-import { Text as RNText, type TextProps as RNTextProps, type TextStyle } from "react-native"
+import { type TextProps as RNTextProps, StyleSheet, type TextStyle } from "react-native"
+
+import Animated from "react-native-reanimated"
 
 import { TextContext } from "@/theme/contexts/TextContext"
 
@@ -10,10 +12,17 @@ export interface TextProps extends RNTextProps {
 
 export function KText({ style, children, ...props }: TextProps) {
   const ctx = useContext(TextContext)
-  const mergedStyle = [ctx?.style, style].filter(Boolean)
   return (
-    <RNText {...ctx} {...props} style={mergedStyle}>
+    <Animated.Text {...ctx} {...props} style={[styles.base, ctx?.style, style]}>
       {children}
-    </RNText>
+    </Animated.Text>
   )
 }
+
+const styles = StyleSheet.create({
+  base: {
+    transitionProperty: "all",
+    transitionDuration: "200ms",
+    transitionTimingFunction: "ease-out",
+  },
+})

@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { StyleSheet, View } from "react-native"
 
 import { useLocalSearchParams } from "expo-router"
@@ -14,6 +15,7 @@ type Note = components["schemas"]["NoteResponse"]
 
 export default function NoteScreen() {
   const { noteId } = useLocalSearchParams<{ noteId: string }>()
+
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
     enabled: !!noteId,

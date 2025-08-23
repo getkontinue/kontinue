@@ -96,11 +96,7 @@ export function DrawerContent(props: DrawerContentComponentProps) {
               },
               {
                 onSettled: () => {
-                  if (layout === "mobile") {
-                    router.push(`/(root)/(drawer)/(app)/(notes)/notes/${newId}`)
-                  } else {
-                    router.push(`/(root)/(drawer)/(app)/(tabs)/notes/${newId}`)
-                  }
+                  router.push(`/notes/${newId}`)
                 },
               },
             )

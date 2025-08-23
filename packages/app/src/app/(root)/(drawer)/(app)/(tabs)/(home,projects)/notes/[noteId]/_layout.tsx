@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { type LayoutRectangle, Text } from "react-native"
+import { Dimensions, type LayoutRectangle, Text } from "react-native"
 
 import { MaterialTopTabBar } from "@react-navigation/material-top-tabs"
-import { router, useGlobalSearchParams } from "expo-router"
+import { useLocalSearchParams } from "expo-router"
 
 import { BlurBackgroundView } from "@/components/BlurBackgroundView"
 import { DesktopSidebarLayout } from "@/components/DesktopSidebarLayout"
@@ -11,14 +11,16 @@ import { usePlatformScrollInsets } from "@/hooks/usePlatformScrollInsets"
 import { MaterialTopTabs } from "@/layouts/MaterialTopTabs"
 import { getLayout, select } from "@/util/display"
 
-import HomeScreen from "../../../(tabs)/(home)"
+import HomeScreen from "../../../(home)"
+
+const { width } = Dimensions.get("window")
 
 export const unstable_settings = {
   initialRouteName: "index",
 }
 
 export default function NoteTabLayout() {
-  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
+  const { noteId } = useLocalSearchParams<{ noteId: string }>()
   const scrollInsets = usePlatformScrollInsets()
   const layout = getLayout()
 
@@ -49,18 +51,11 @@ export default function NoteTabLayout() {
 
   const topTabs = (
     <MaterialTopTabs
+      initialLayout={{ width }}
       tabBar={(props) => {
         return (
           <MaterialTopTabBar
             {...props}
-            jumpTo={(key) => {
-              const page = key.split("-")[0]
-              if (page === "index") {
-                router.push(`/notes/${noteId}`)
-              } else {
-                router.push(`/notes/${noteId}/${page}`)
-              }
-            }}
             // tabBarBackground is not an original prop of MaterialTopTabBar
             // The underlying TabBar is patched to add the ability to set a background
             // @ts-ignore
@@ -113,6 +108,7 @@ export default function NoteTabLayout() {
         options={{
           title: "Media",
           tabBarLabel: tabBarLabel(2),
+          lazy: true,
         }}
       />
     </MaterialTopTabs>

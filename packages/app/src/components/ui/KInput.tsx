@@ -1,11 +1,11 @@
 import { Children, createContext, type ForwardedRef, type ReactNode, useContext, useMemo, useState } from "react"
 import { StyleSheet, TextInput, type TextInputProps, type TextStyle, View, type ViewStyle } from "react-native"
 
+import Animated from "react-native-reanimated"
+
 import { constants } from "@/theme/constants"
 import type { Theme } from "@/theme/contexts/ThemeContext"
 import { useTheme } from "@/theme/useTheme"
-
-import { AnimatedView } from "./AnimatedView"
 
 const SlotContext = createContext<ReactNode | null>(null)
 
@@ -169,6 +169,7 @@ function InputBase({ ref, children, variant = "primary", size = "regular", style
           borderWidth: 0,
           outlineWidth: 0,
         },
+        styles.text,
         v.text[state],
         {
           color: v.text[state]?.color || v.text.default.color || theme.grayScale[10],
@@ -181,9 +182,9 @@ function InputBase({ ref, children, variant = "primary", size = "regular", style
 
   return (
     <SlotContext.Provider value={renderableInput}>
-      <AnimatedView statefulStyles={v.view} baseStyle={{ ...styles.base, ...dynamic, ...(style || {}) }} state={state}>
+      <Animated.View style={[styles.base, v.view[state], dynamic, style]}>
         <View style={styles.contentRow as ViewStyle}>{childArray.length === 0 ? renderableInput : children}</View>
-      </AnimatedView>
+      </Animated.View>
     </SlotContext.Provider>
   )
 }
@@ -211,6 +212,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: constants.radii[2],
     gap: constants.spacing[2],
+    transitionProperty: "all",
+    transitionDuration: "200ms",
+    transitionTimingFunction: "ease-out",
   } as ViewStyle,
   text: {
     fontSize: constants.fontSizes[2],

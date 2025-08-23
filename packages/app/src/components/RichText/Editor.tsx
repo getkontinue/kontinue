@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react"
-import { Pressable, StyleSheet, TouchableWithoutFeedback } from "react-native"
+import { StyleSheet, TouchableWithoutFeedback } from "react-native"
 
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated"
 import { WebView } from "react-native-webview"
@@ -117,5 +117,7 @@ export function Editor({ editorContent, setEditorContent, setEditorState, ref, s
 }
 
 const styles = StyleSheet.create({
-  webview: {},
+  webview: {
+    backgroundColor: "transparent",
+  },
 })

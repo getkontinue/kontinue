@@ -45,7 +45,7 @@ export default function AppLayout() {
     >
       <MeProvider>
         <GestureHandlerRootView style={{ flex: 1 }}>
-          <ThemeProvider accent="#1c9430">
+          <ThemeProvider>
             <Stack>
               <Stack.Screen name="(root)" options={{ headerShown: false }} />
               <Stack.Screen name="+not-found" />

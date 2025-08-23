@@ -1,17 +1,9 @@
-import { Platform, ScrollView, TouchableOpacity, View } from "react-native"
+import { Platform, TouchableOpacity } from "react-native"
 
-import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs"
+import type { BottomTabBarButtonProps } from "@react-navigation/bottom-tabs"
 import { DrawerActions } from "@react-navigation/native"
 import { Redirect, router, Tabs, useGlobalSearchParams, useNavigation } from "expo-router"
-import {
-  BellIcon,
-  HomeIcon,
-  KanbanSquareIcon,
-  PlusIcon,
-  PlusSquareIcon,
-  SearchIcon,
-  UserCircleIcon,
-} from "lucide-react-native"
+import { BellIcon, HomeIcon, KanbanSquareIcon, PlusSquareIcon, UserCircleIcon } from "lucide-react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { $api } from "@/api"
@@ -19,30 +11,20 @@ import type { components } from "@/api/openapi"
 import { notesOptions } from "@/api/queries"
 import { BlurBackgroundView } from "@/components/BlurBackgroundView"
 import { HapticTab } from "@/components/HapticTab"
-import { Swatch } from "@/components/Swatch"
-import { CreateProjectModal } from "@/components/screens/CreateProjectModal"
-import { KButton, KIcon, KLabel, KText } from "@/components/ui"
+import { KIcon } from "@/components/ui"
 import { useMe } from "@/hooks/useMe"
-import { useTabHeaderOptions } from "@/hooks/useTabHeaderOptions"
-import { LargeTopHeader } from "@/layouts/LargeTopHeader"
-import { constants, useTheme } from "@/theme"
+import { useTheme } from "@/theme"
 import { mapItemIntoPaginatedList } from "@/util/array"
-import { getLayout, select } from "@/util/display"
+import { select } from "@/util/display"
 import { v4 } from "@/util/uuid"
 
 export const unstable_settings = {
   initialRouteName: "(home)",
 }
 
-export default function TabLayout() {
-  const theme = useTheme()
-  const navigation = useNavigation()
-  const safeAreaInsets = useSafeAreaInsets()
-
-  const layout = getLayout()
-  const { me } = useMe()
+function CreateNoteButton({ children, onPress, href, ...props }: BottomTabBarButtonProps) {
+  const newId = v4()
   const { projectId } = useGlobalSearchParams<{ projectId: string }>()
-  const projectsQuery = $api.useQuery("get", "/projects")
 
   const createNoteMutation = $api.useMutation("post", "/notes", {
     onMutate: (payload) => {
@@ -67,7 +49,40 @@ export default function TabLayout() {
     },
   })
 
-  const tabHeaderOptions = useTabHeaderOptions()
+  return (
+    // @ts-ignore
+    <TouchableOpacity
+      {...props}
+      onPress={() => {
+        createNoteMutation.mutate(
+          {
+            body: {
+              id: newId,
+              title: "",
+              project_id: projectId || null,
+            },
+          },
+          {
+            onSettled: () => {
+              router.push(`/notes/${newId}`, {
+                relativeToDirectory: true,
+              })
+            },
+          },
+        )
+      }}
+    >
+      {children}
+    </TouchableOpacity>
+  )
+}
+
+export default function TabLayout() {
+  const theme = useTheme()
+  const navigation = useNavigation()
+  const safeAreaInsets = useSafeAreaInsets()
+
+  const { me } = useMe()
 
   if (!me?.current_workspace) {
     return <Redirect href="/first-workspace" />
@@ -114,97 +129,16 @@ export default function TabLayout() {
       <Tabs.Screen
         name="(home)"
         options={{
-          ...(tabHeaderOptions as BottomTabNavigationOptions),
-          headerTitle: (props) => (
-            <LargeTopHeader title={props.children}>
-              <ScrollView
-                horizontal
-                contentContainerStyle={{ paddingHorizontal: 16, gap: constants.spacing[1] }}
-                showsHorizontalScrollIndicator={false}
-              >
-                <KLabel
-                  size="slot"
-                  variant={!projectId ? "primary" : "outline"}
-                  onPress={() => {
-                    router.setParams({ projectId: undefined })
-                  }}
-                >
-                  <KText>All</KText>
-                </KLabel>
-                {projectsQuery.data?.map((project) => (
-                  <KLabel
-                    key={project.id}
-                    size="slot"
-                    variant={projectId === project.id ? "primary" : "outline"}
-                    onPress={() => {
-                      router.setParams({ projectId: project.id })
-                    }}
-                    style={{ gap: constants.spacing[1] }}
-                  >
-                    <Swatch size={constants.spacing[2]} color={project.color} />
-                    <KText key={project.id}>{project.title}</KText>
-                  </KLabel>
-                ))}
-                <CreateProjectModal>
-                  <KLabel size="slot" variant="soft">
-                    <KIcon size="slot-slot">
-                      <PlusIcon />
-                    </KIcon>
-                    <KLabel.Slot>
-                      <KText>New project</KText>
-                    </KLabel.Slot>
-                  </KLabel>
-                </CreateProjectModal>
-              </ScrollView>
-            </LargeTopHeader>
-          ),
-          headerStyle: {
-            height: 95 + safeAreaInsets.top,
-          },
-          title: "Home",
+          headerShown: false,
           tabBarIcon: () => (
             <KIcon>
               <HomeIcon />
             </KIcon>
           ),
-          animation: select({
-            desktop: "none",
-            mobile: "shift",
-          }),
-          headerRightContainerStyle: {
-            alignItems: "center",
-            height: 50 + safeAreaInsets.top,
-          },
-          headerRight: () => (
-            <View
-              style={{
-                flex: 1,
-                height: 50,
-                marginTop: safeAreaInsets.top,
-                justifyContent: "flex-end",
-                alignItems: "center",
-                marginRight: constants.spacing[2],
-                flexDirection: "row",
-                gap: constants.spacing[1],
-              }}
-            >
-              <KButton
-                variant="ghost"
-                onPress={() => {
-                  router.push("/search")
-                }}
-                icon
-              >
-                <KIcon size="slot">
-                  <SearchIcon />
-                </KIcon>
-              </KButton>
-            </View>
-          ),
         }}
       />
       <Tabs.Screen
-        name="(projects)/projects"
+        name="(projects)"
         options={{
           headerShown: false,
           tabBarIcon: ({ color }) => (
@@ -222,44 +156,13 @@ export default function TabLayout() {
               <PlusSquareIcon />
             </KIcon>
           ),
-          tabBarButton: ({ children, onPress, onLongPress, delayLongPress, href, disabled, ...props }) => {
-            const newId = v4()
-            return (
-              // @ts-ignore
-              <TouchableOpacity
-                {...props}
-                onPress={() => {
-                  createNoteMutation.mutate(
-                    {
-                      body: {
-                        id: newId,
-                        title: "",
-                        project_id: projectId || null,
-                      },
-                    },
-                    {
-                      onSettled: () => {
-                        if (layout === "mobile") {
-                          router.push(`/(root)/(drawer)/(app)/(notes)/notes/${newId}`)
-                        } else {
-                          router.push(`/(root)/(drawer)/(app)/(tabs)/notes/${newId}`)
-                        }
-                      },
-                    },
-                  )
-                }}
-              >
-                {children}
-              </TouchableOpacity>
-            )
-          },
+          tabBarButton: (props) => <CreateNoteButton {...props} />,
         }}
       />
       <Tabs.Screen
         name="(notifications)"
         options={{
-          ...(tabHeaderOptions as BottomTabNavigationOptions),
-          title: "Notifications",
+          headerShown: false,
           tabBarIcon: ({ color }) => (
             <KIcon>
               <BellIcon />
@@ -276,7 +179,7 @@ export default function TabLayout() {
               <UserCircleIcon />
             </KIcon>
           ),
-          tabBarButton: ({ children, onPress, onLongPress, delayLongPress, href, disabled, ...props }) => {
+          tabBarButton: ({ children, onPress, href, ...props }) => {
             return (
               // @ts-ignore
               <TouchableOpacity
@@ -290,67 +193,6 @@ export default function TabLayout() {
             )
           },
         }}
-      />
-
-      <Tabs.Screen
-        name="notes/[noteId]"
-        options={select({
-          desktop: {
-            ...(tabHeaderOptions as BottomTabNavigationOptions),
-            headerTitle: (props: any) => (
-              <LargeTopHeader title={props.children}>
-                <ScrollView
-                  horizontal
-                  contentContainerStyle={{ paddingHorizontal: 16, gap: constants.spacing[1] }}
-                  showsHorizontalScrollIndicator={false}
-                >
-                  <KLabel
-                    size="slot"
-                    variant={!projectId ? "primary" : "outline"}
-                    onPress={() => {
-                      router.setParams({ projectId: undefined })
-                    }}
-                  >
-                    <KText>All</KText>
-                  </KLabel>
-                  {projectsQuery.data?.map((project) => (
-                    <KLabel
-                      key={project.id}
-                      size="slot"
-                      variant={projectId === project.id ? "primary" : "outline"}
-                      onPress={() => {
-                        router.setParams({ projectId: project.id })
-                      }}
-                      style={{ gap: constants.spacing[1] }}
-                    >
-                      <Swatch size={constants.spacing[2]} color={project.color} />
-                      <KText key={project.id}>{project.title}</KText>
-                    </KLabel>
-                  ))}
-                  <CreateProjectModal>
-                    <KLabel size="slot" variant="soft">
-                      <KIcon size="slot-slot">
-                        <PlusIcon />
-                      </KIcon>
-                      <KLabel.Slot>
-                        <KText>New project</KText>
-                      </KLabel.Slot>
-                    </KLabel>
-                  </CreateProjectModal>
-                </ScrollView>
-              </LargeTopHeader>
-            ),
-            headerStyle: {
-              height: 95 + safeAreaInsets.top,
-            },
-            title: "Home",
-            href: null,
-            animation: "none",
-          },
-          mobile: {
-            href: null,
-          },
-        })}
       />
     </Tabs>
   )

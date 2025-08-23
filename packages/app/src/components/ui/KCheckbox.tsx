@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react"
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native"
 
-import { constants, useTheme } from "@/theme"
+import Animated from "react-native-reanimated"
 
-import { AnimatedView } from "./AnimatedView"
+import { constants, useTheme } from "@/theme"
 
 type KCheckboxProps = {
   checked?: boolean
@@ -78,11 +78,7 @@ export function KCheckbox({ checked, disabled, onChange, style, size = constants
     return "default"
   }, [disabled, isPressed, isHovered])
 
-  const checkedState = checked ? `${state}Checked` : state
-  const baseStyle = {
-    ...styles.base,
-    ...(style || {}),
-  }
+  const checkedState = (checked ? `${state}Checked` : state) as keyof KCheckboxVariant
 
   return (
     <Pressable
@@ -104,7 +100,7 @@ export function KCheckbox({ checked, disabled, onChange, style, size = constants
           style,
         ]}
       >
-        <AnimatedView statefulStyles={v} baseStyle={baseStyle} state={checkedState} />
+        <Animated.View style={[styles.base, v[checkedState], style]} />
       </View>
     </Pressable>
   )
@@ -120,5 +116,8 @@ const styles = StyleSheet.create({
   },
   base: {
     borderRadius: 10,
+    transitionDuration: "200ms",
+    transitionProperty: "all",
+    transitionTimingFunction: "ease-out",
   },
 })

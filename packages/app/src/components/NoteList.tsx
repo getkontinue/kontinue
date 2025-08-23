@@ -1,9 +1,9 @@
-import { useCallback, useRef } from "react"
-import { Dimensions, FlatList, type NativeScrollEvent, Platform, StyleSheet, View } from "react-native"
+import { useRef } from "react"
+import { Dimensions, type NativeScrollEvent, Platform, StyleSheet, View } from "react-native"
 
-import { Link, router, useFocusEffect, useGlobalSearchParams } from "expo-router"
+import { Link, router, useFocusEffect, useGlobalSearchParams, useLocalSearchParams } from "expo-router"
 import Animated, { useAnimatedRef } from "react-native-reanimated"
-import Sortable, { type SortableGridRenderItem, type SortableGridRenderItemInfo } from "react-native-sortables"
+import Sortable, { type SortableGridRenderItemInfo } from "react-native-sortables"
 
 import { $api } from "@/api"
 import type { components } from "@/api/openapi"
@@ -14,7 +14,6 @@ import { usePlatformScrollInsets } from "@/hooks/usePlatformScrollInsets"
 import { TopTabsHeight } from "@/layouts/MaterialTopTabs"
 import { constants, useTheme } from "@/theme"
 import { arrayMovePaginated } from "@/util/array"
-import { getLayout } from "@/util/display"
 
 import { NoteItem } from "./NoteItem"
 
@@ -47,8 +46,7 @@ type NoteListProps = {
 }
 
 export function NoteList({ paginatedQuery, searchTerm, setSearchTerm, sortable }: NoteListProps) {
-  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
-  const layout = getLayout()
+  const { noteId, projectId } = useGlobalSearchParams<{ noteId?: string; projectId?: string }>()
   const scrollInsets = usePlatformScrollInsets()
   const scrollableRef = useAnimatedRef<Animated.ScrollView>()
   const scrollOffset = useRef(0)
@@ -70,11 +68,13 @@ export function NoteList({ paginatedQuery, searchTerm, setSearchTerm, sortable }
     return (
       <Sortable.Touchable
         onTap={() => {
-          if (layout === "mobile") {
-            router.push(`/(root)/(drawer)/(app)/(notes)/notes/${item.id}`)
-          } else {
-            router.push(`/(root)/(drawer)/(app)/(tabs)/notes/${item.id}`)
-          }
+          router.push(
+            { pathname: `/notes/${item.id}`, params: { projectId } },
+            {
+              relativeToDirectory: true,
+              withAnchor: true,
+            },
+          )
         }}
       >
         <NoteItem key={item.id} note={item} selected={noteId === item.id} />

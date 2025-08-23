@@ -1,6 +1,8 @@
 import { Children, cloneElement, createContext, type ReactNode, useContext, useMemo } from "react"
 import { StyleSheet, type TextStyle, TouchableOpacity, View, type ViewStyle } from "react-native"
 
+import Animated from "react-native-reanimated"
+
 import { constants } from "@/theme/constants"
 import { TextContext } from "@/theme/contexts/TextContext"
 import type { Theme } from "@/theme/contexts/ThemeContext"
@@ -121,7 +123,7 @@ function LabelBase({ children, variant = "outline", size = "regular", style, onP
   const renderableLabel = <View />
 
   let labelView = (
-    <View style={[styles.base, v.view, dynamic]}>
+    <Animated.View style={[styles.base, v.view, dynamic]}>
       <TextContext.Provider
         value={{
           style: StyleSheet.flatten([styles.text, v.text]),
@@ -131,11 +133,15 @@ function LabelBase({ children, variant = "outline", size = "regular", style, onP
       >
         <View style={[styles.contentRow, style]}>{childArray.length === 0 ? renderableLabel : children}</View>
       </TextContext.Provider>
-    </View>
+    </Animated.View>
   )
 
   if (onPress) {
-    labelView = <TouchableOpacity onPress={onPress}>{labelView}</TouchableOpacity>
+    labelView = (
+      <TouchableOpacity activeOpacity={0.4} onPress={onPress}>
+        {labelView}
+      </TouchableOpacity>
+    )
   }
 
   return <SlotContext.Provider value={renderableLabel}>{labelView}</SlotContext.Provider>
@@ -164,17 +170,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "flex-start", // Don't stretch to full width
-  } as ViewStyle,
+    transitionProperty: "all",
+    transitionDuration: "200ms",
+    transitionTimingFunction: "ease-out",
+  },
   text: {
     fontSize: constants.fontSizes[2],
     fontWeight: constants.fontWeights.medium,
     lineHeight: constants.lineHeights[2],
     letterSpacing: constants.letterSpacings[2],
-  } as TextStyle,
+  },
   contentRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: constants.spacing[0.5],
-  } as ViewStyle,
+  },
 })

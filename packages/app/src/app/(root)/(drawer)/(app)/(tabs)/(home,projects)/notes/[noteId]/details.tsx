@@ -1,9 +1,8 @@
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native"
 
-import { useHeaderHeight } from "@react-navigation/elements"
-import { useGlobalSearchParams } from "expo-router"
+import { useGlobalSearchParams, useLocalSearchParams } from "expo-router"
 
-import { $api, queryClient } from "@/api"
+import { $api } from "@/api"
 import type { components } from "@/api/openapi"
 import { notesOptions } from "@/api/queries"
 import { type PriorityOption, PriorityPicker } from "@/components/PriorityPicker"
@@ -20,7 +19,7 @@ type Note = components["schemas"]["NoteResponse"]
 export default function NoteScreenDetails() {
   const scrollInsets = usePlatformScrollInsets()
 
-  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
+  const { noteId } = useLocalSearchParams<{ noteId: string }>()
   const note = $api.useQuery("get", "/notes/{id}", {
     params: { path: { id: noteId } },
   })
@@ -30,19 +29,19 @@ export default function NoteScreenDetails() {
 
   const updateNote = $api.useMutation("put", "/notes/{id}", {
     onMutate: (variables) => {
-      queryClient.cancelQueries({ queryKey: ["get", "/notes/{id}"] })
-
       const update = variables.body as Partial<Note>
 
-      $api.setQueryData(noteOptions, (prevData) => ({
-        ...prevData,
-        ...update,
-      }))
-      $api.setInfiniteQueryData(notesOptions, updateItemInPaginatedList("notes", { id: noteId, ...update }, "id"))
-
-      return { previousNote: note.data }
+      $api.setQueryData(noteOptions, (prevData) => {
+        console.log(prevData)
+        return {
+          ...prevData,
+          ...update,
+        }
+      })
     },
   })
+
+  console.log(44, noteId, note.data)
 
   const debouncedSave = useDebounceFields((changes: Record<string, any>) => {
     updateNote.mutate({
@@ -51,15 +50,15 @@ export default function NoteScreenDetails() {
     })
   }, 1000)
 
-  const noteQueryOptions = $api.queryOptions("get", "/notes/{id}", {
-    params: { path: { id: noteId } },
-  })
-
   const updateField = <T extends keyof Note>(field: T, value: NonNullable<Note[T]>) => {
-    $api.setQueryData(noteQueryOptions, (prevData) => ({
-      ...prevData,
-      [field]: value,
-    }))
+    $api.setQueryData(noteOptions, (prevData) => {
+      return {
+        ...prevData,
+        [field]: value,
+      }
+    })
+    // @ts-ignore
+    $api.setInfiniteQueryData(notesOptions, updateItemInPaginatedList("notes", { id: noteId, [field]: value }, "id"))
     debouncedSave({ [field]: value })
   }
 

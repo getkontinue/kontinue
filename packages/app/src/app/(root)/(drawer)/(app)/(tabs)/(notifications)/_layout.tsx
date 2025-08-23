@@ -1,12 +1,17 @@
 import { Stack } from "expo-router"
 
+import { useTabHeaderOptions } from "@/hooks/useTabHeaderOptions"
+
 export default function NotificationsLayout() {
+  const tabHeaderOptions = useTabHeaderOptions()
+
   return (
     <Stack>
       <Stack.Screen
         name="notifications"
         options={{
-          headerShown: false,
+          ...tabHeaderOptions,
+          title: "Notifications",
         }}
       />
     </Stack>

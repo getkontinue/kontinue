@@ -1,30 +1,50 @@
 import type { ReactNode } from "react"
 import { Dimensions, View } from "react-native"
 
-import { KText } from "@/components/ui"
-import { constants } from "@/theme"
+import { getDefaultHeaderHeight } from "@react-navigation/elements"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+
+import { TopTabsHeight } from "./MaterialTopTabs"
 
 const { width } = Dimensions.get("window")
 
 type LargeTopHeaderProps = {
-  title: ReactNode
-  children?: ReactNode
+  headerLeft?: ReactNode
+  headerTitle?: ReactNode
+  headerRight?: ReactNode
+  extendedContent?: ReactNode
 }
 
-export function LargeTopHeader({ title, children }: LargeTopHeaderProps) {
+export function LargeTopHeader({ headerTitle, headerLeft, headerRight, extendedContent }: LargeTopHeaderProps) {
+  const safeAreaInsets = useSafeAreaInsets()
+
+  const defaultHeaderHeight = getDefaultHeaderHeight(Dimensions.get("screen"), false, safeAreaInsets.top)
+
   return (
-    <View style={{ flex: 1, alignItems: "flex-start", marginTop: constants.spacing[2] }}>
-      <View style={{ marginTop: constants.spacing[0] }}>
-        <KText
-          style={{
-            fontSize: 18,
-            fontWeight: "bold",
-          }}
-        >
-          {title}
-        </KText>
+    <View
+      style={{
+        flex: 1,
+        alignItems: "stretch",
+        flexDirection: "column",
+        paddingTop: safeAreaInsets.top,
+        height: defaultHeaderHeight + TopTabsHeight,
+      }}
+    >
+      <View
+        style={{
+          height: defaultHeaderHeight - safeAreaInsets.top,
+          paddingHorizontal: 16,
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          flexDirection: "row",
+        }}
+      >
+        {headerLeft}
+        {headerTitle}
+        {headerRight}
       </View>
-      <View style={{ flex: 1, position: "absolute", top: 43, left: -16, width: width }}>{children}</View>
+      <View style={{ flex: 1, width }}>{extendedContent}</View>
     </View>
   )
 }

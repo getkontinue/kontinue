@@ -27,25 +27,25 @@ export const iconMap = {
 } as const
 
 export const priorityOptions = {
-  default: {
-    color: "#000",
-    key: "priority.default",
-    icon: "chevron down" as const, // Default icon for no priority
-  },
-  high: {
-    color: "#F1C647",
-    key: "priority.high",
-    icon: "chevron up" as const,
+  highest: {
+    color: "#F15B47",
+    key: "priority.highest",
+    icon: "chevron up triple" as const,
   },
   higher: {
     color: "#F18E47",
     key: "priority.higher",
     icon: "chevron up double" as const,
   },
-  highest: {
-    color: "#F15B47",
-    key: "priority.highest",
-    icon: "chevron up triple" as const,
+  high: {
+    color: "#F1C647",
+    key: "priority.high",
+    icon: "chevron up" as const,
+  },
+  default: {
+    color: "#000",
+    key: "priority.default",
+    icon: "chevron down" as const, // Default icon for no priority
   },
   low: {
     color: "#47C1F1",

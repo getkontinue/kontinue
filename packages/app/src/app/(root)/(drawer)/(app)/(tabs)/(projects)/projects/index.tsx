@@ -99,6 +99,7 @@ export default function ProjectsScreen() {
           paddingBottom: scrollInsets.bottom,
           paddingHorizontal: constants.spacing[2],
         }}
+        // @ts-ignore
         ItemSeparatorComponent={<View style={{ height: 1, backgroundColor: theme.grayScale[2] }} />}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
