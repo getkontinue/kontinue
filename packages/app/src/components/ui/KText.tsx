@@ -21,7 +21,7 @@ export function KText({ style, children, ...props }: TextProps) {
 
 const styles = StyleSheet.create({
   base: {
-    transitionProperty: "all",
+    transitionProperty: ["color"],
     transitionDuration: "200ms",
     transitionTimingFunction: "ease-out",
   },

@@ -36,9 +36,11 @@ const getVariants = (variant: Variant, theme: Theme): InputVariant => {
           },
           focused: {
             borderColor: theme.accentScale[10],
+            borderWidth: 1,
           },
           disabled: {
             backgroundColor: theme.grayScaleAlpha[5],
+            borderWidth: 1,
           },
         },
         text: {
@@ -212,7 +214,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: constants.radii[2],
     gap: constants.spacing[2],
-    transitionProperty: "all",
+    transitionProperty: ["backgroundColor", "borderColor", "borderWidth"],
     transitionDuration: "200ms",
     transitionTimingFunction: "ease-out",
   } as ViewStyle,

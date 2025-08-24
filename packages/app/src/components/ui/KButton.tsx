@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     gap: constants.spacing[2],
     borderWidth: constants.borderWidths.thin,
     borderColor: "transparent",
-    transitionProperty: "all",
+    transitionProperty: ["opacity", "backgroundColor"],
     transitionDuration: "200ms",
     transitionTimingFunction: "ease-out",
   },

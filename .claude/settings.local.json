@@ -8,7 +8,8 @@
       "Bash(npx tsc:*)",
       "Bash(timeout:*)",
       "Bash(cargo run:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "Bash(cargo clippy:*)"
     ],
     "deny": []
   }

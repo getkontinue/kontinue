@@ -70,7 +70,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Create a new note. Only owner, admin, or projectManager can create.",
+        "description": "Create a new note. Only owner and admin can create.",
         "operationId": "create_note",
         "requestBody": {
           "content": {
@@ -138,7 +138,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Update a note. Only owner, admin, projectManager, or assigned member can update.",
+        "description": "Update a note. Supports changing project assignment with automatic reordering. Only owner, admin, or assigned member can update.",
         "operationId": "update_note",
         "parameters": [
           {
@@ -185,7 +185,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Delete a note. Only owner, admin, or projectManager can delete.",
+        "description": "Delete a note. Only owner, admin can delete.",
         "operationId": "delete_note",
         "parameters": [
           {
@@ -217,7 +217,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Add a label to a note. Only owner, admin, or projectManager can add.",
+        "description": "Add a label to a note. Only owner, admin can add.",
         "operationId": "add_label",
         "parameters": [
           {
@@ -259,7 +259,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Add a subnote relation. Only owner, admin, or projectManager can add.",
+        "description": "Add a note relation (related, blocking, parent). Only owner, admin can add.",
         "operationId": "add_relation",
         "parameters": [
           {
@@ -301,7 +301,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Assign a user to a note. Only owner, admin, or projectManager can assign.",
+        "description": "Assign a user to a note. Only owner, admin can assign.",
         "operationId": "assign_note",
         "parameters": [
           {
@@ -334,6 +334,45 @@
           },
           "404": {
             "description": "Note or user not found"
+          }
+        }
+      }
+    },
+    "/notes/{id}/assigned-users": {
+      "get": {
+        "tags": [
+          "Note"
+        ],
+        "description": "List all users assigned to a note.",
+        "operationId": "list_assigned_users",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of assigned users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssignedUserResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Note not found"
           }
         }
       }
@@ -501,12 +540,51 @@
         }
       }
     },
+    "/notes/{id}/relations": {
+      "get": {
+        "tags": [
+          "Note"
+        ],
+        "description": "List all relations for a note (both outgoing and incoming).",
+        "operationId": "list_relations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Note unique identifier",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of note relations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoteRelationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Note not found"
+          }
+        }
+      }
+    },
     "/notes/{id}/remove_label": {
       "post": {
         "tags": [
           "Note"
         ],
-        "description": "Remove a label from a note. Only owner, admin, or projectManager can remove.",
+        "description": "Remove a label from a note. Only owner, admin can remove.",
         "operationId": "remove_label",
         "parameters": [
           {
@@ -548,7 +626,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Remove a subnote relation. Only owner, admin, or projectManager can remove.",
+        "description": "Remove a note relation. Only owner, admin can remove.",
         "operationId": "remove_relation",
         "parameters": [
           {
@@ -590,7 +668,7 @@
         "tags": [
           "Note"
         ],
-        "description": "Unassign a user from a note. Only owner, admin, or projectManager can unassign.",
+        "description": "Unassign a user from a note. Only owner, admin can unassign.",
         "operationId": "unassign_note",
         "parameters": [
           {
@@ -716,7 +794,7 @@
         "tags": [
           "Project"
         ],
-        "description": "Create a new project in a workspace. Only owner, admin, or projectManager can create. Automatically creates a default lane.",
+        "description": "Create a new project in a workspace. Only owner, admin can create. Automatically creates a default lane.",
         "operationId": "create_project",
         "requestBody": {
           "content": {
@@ -750,7 +828,7 @@
         "tags": [
           "ProjectLane"
         ],
-        "description": "Create a new project lane. Only owner, admin, or projectManager can create.",
+        "description": "Create a new project lane. Only owner, admin can create.",
         "operationId": "create_project_lane",
         "requestBody": {
           "content": {
@@ -818,7 +896,7 @@
         "tags": [
           "ProjectLane"
         ],
-        "description": "Update a project lane by its short unique identifier. Only owner, admin, or projectManager can update.",
+        "description": "Update a project lane by its short unique identifier. Only owner, admin can update.",
         "operationId": "update_project_lane",
         "parameters": [
           {
@@ -897,7 +975,7 @@
         "tags": [
           "ProjectLane"
         ],
-        "description": "Move a project lane to a new order. Only owner, admin, or projectManager can move. Uses transaction for atomic reordering.",
+        "description": "Move a project lane to a new order. Only owner, admin can move. Uses transaction for atomic reordering.",
         "operationId": "move_project_lane",
         "parameters": [
           {
@@ -980,7 +1058,7 @@
         "tags": [
           "Project"
         ],
-        "description": "Update a project by its short unique identifier. Only owner, admin, or projectManager can update.",
+        "description": "Update a project by its short unique identifier. Only owner, admin can update.",
         "operationId": "update_project",
         "parameters": [
           {
@@ -1238,6 +1316,72 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/users/avatar/finish/{id}": {
+      "post": {
+        "summary": "Finish avatar upload",
+        "description": "Mark avatar upload as complete and update user profile.",
+        "operationId": "finish_avatar_upload",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Avatar upload completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAvatarUpdateResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Media not found"
+          }
+        }
+      }
+    },
+    "/users/avatar/signed-upload": {
+      "post": {
+        "summary": "Generate signed URL for avatar upload",
+        "description": "Generate a signed URL for uploading user avatar image.",
+        "operationId": "generate_avatar_signed_upload_url",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateAvatarSignedUploadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed upload URL generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedUploadUrlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
           }
         }
       }
@@ -1547,6 +1691,30 @@
         }
       }
     },
+    "/workspaces/users": {
+      "get": {
+        "tags": [
+          "Workspace"
+        ],
+        "description": "Get all users in the current workspace.",
+        "operationId": "get_workspace_users",
+        "responses": {
+          "200": {
+            "description": "List of workspace users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkspaceUserResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workspaces/{id}": {
       "put": {
         "tags": [
@@ -1820,6 +1988,62 @@
           }
         }
       },
+      "AssignedUserResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "assigned_at",
+          "assigned_by"
+        ],
+        "properties": {
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assigned_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GenerateAvatarSignedUploadRequest": {
+        "type": "object",
+        "required": [
+          "file_name",
+          "file_type",
+          "file_size"
+        ],
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "file_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "file_type": {
+            "type": "string"
+          }
+        }
+      },
       "GenerateSignedUploadRequest": {
         "type": "object",
         "required": [
@@ -2045,6 +2269,41 @@
           "highest"
         ]
       },
+      "NoteRelationResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "note_id",
+          "related_note_id",
+          "relation_type",
+          "created_at",
+          "related_note_title"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "related_note_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "related_note_title": {
+            "type": "string"
+          },
+          "relation_type": {
+            "type": "string"
+          }
+        }
+      },
       "NoteResponse": {
         "type": "object",
         "required": [
@@ -2058,7 +2317,10 @@
           "priority",
           "note_order",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "relationships",
+          "members",
+          "labels"
         ],
         "properties": {
           "completed": {
@@ -2083,6 +2345,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelResponse"
+            }
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssignedUserResponse"
+            }
+          },
           "note_order": {
             "type": "integer",
             "format": "int32"
@@ -2099,6 +2373,12 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "relationships": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoteRelationResponse"
+            }
           },
           "start_date": {
             "type": [
@@ -2150,6 +2430,16 @@
             ],
             "format": "date-time"
           },
+          "note_type": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NoteType"
+              }
+            ]
+          },
           "priority": {
             "oneOf": [
               {
@@ -2159,6 +2449,13 @@
                 "$ref": "#/components/schemas/NotePriority"
               }
             ]
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "start_date": {
             "type": [
@@ -2508,12 +2805,16 @@
       "RelationRequest": {
         "type": "object",
         "required": [
-          "related_note_id"
+          "related_note_id",
+          "relation_type"
         ],
         "properties": {
           "related_note_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "relation_type": {
+            "type": "string"
           }
         }
       },
@@ -2940,6 +3241,39 @@
             ]
           },
           "settings": {}
+        }
+      },
+      "WorkspaceUserResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "roles"
+        ],
+        "properties": {
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     }

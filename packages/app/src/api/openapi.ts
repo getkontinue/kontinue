@@ -14,7 +14,7 @@ export type paths = {
         /** @description List all notes in the current workspace. */
         get: operations["list_notes"];
         put?: never;
-        /** @description Create a new note. Only owner, admin, or projectManager can create. */
+        /** @description Create a new note. Only owner and admin can create. */
         post: operations["create_note"];
         delete?: never;
         options?: never;
@@ -31,10 +31,10 @@ export type paths = {
         };
         /** @description Get a note by ID. */
         get: operations["get_note"];
-        /** @description Update a note. Only owner, admin, projectManager, or assigned member can update. */
+        /** @description Update a note. Supports changing project assignment with automatic reordering. Only owner, admin, or assigned member can update. */
         put: operations["update_note"];
         post?: never;
-        /** @description Delete a note. Only owner, admin, or projectManager can delete. */
+        /** @description Delete a note. Only owner, admin can delete. */
         delete: operations["delete_note"];
         options?: never;
         head?: never;
@@ -50,7 +50,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Add a label to a note. Only owner, admin, or projectManager can add. */
+        /** @description Add a label to a note. Only owner, admin can add. */
         post: operations["add_label"];
         delete?: never;
         options?: never;
@@ -67,7 +67,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Add a subnote relation. Only owner, admin, or projectManager can add. */
+        /** @description Add a note relation (related, blocking, parent). Only owner, admin can add. */
         post: operations["add_relation"];
         delete?: never;
         options?: never;
@@ -84,8 +84,25 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Assign a user to a note. Only owner, admin, or projectManager can assign. */
+        /** @description Assign a user to a note. Only owner, admin can assign. */
         post: operations["assign_note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notes/{id}/assigned-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List all users assigned to a note. */
+        get: operations["list_assigned_users"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -160,6 +177,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/notes/{id}/relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List all relations for a note (both outgoing and incoming). */
+        get: operations["list_relations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notes/{id}/remove_label": {
         parameters: {
             query?: never;
@@ -169,7 +203,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Remove a label from a note. Only owner, admin, or projectManager can remove. */
+        /** @description Remove a label from a note. Only owner, admin can remove. */
         post: operations["remove_label"];
         delete?: never;
         options?: never;
@@ -186,7 +220,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Remove a subnote relation. Only owner, admin, or projectManager can remove. */
+        /** @description Remove a note relation. Only owner, admin can remove. */
         post: operations["remove_relation"];
         delete?: never;
         options?: never;
@@ -203,7 +237,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Unassign a user from a note. Only owner, admin, or projectManager can unassign. */
+        /** @description Unassign a user from a note. Only owner, admin can unassign. */
         post: operations["unassign_note"];
         delete?: never;
         options?: never;
@@ -255,7 +289,7 @@ export type paths = {
         /** @description List all projects in the current workspace. */
         get: operations["list_projects"];
         put?: never;
-        /** @description Create a new project in a workspace. Only owner, admin, or projectManager can create. Automatically creates a default lane. */
+        /** @description Create a new project in a workspace. Only owner, admin can create. Automatically creates a default lane. */
         post: operations["create_project"];
         delete?: never;
         options?: never;
@@ -272,7 +306,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Create a new project lane. Only owner, admin, or projectManager can create. */
+        /** @description Create a new project lane. Only owner, admin can create. */
         post: operations["create_project_lane"];
         delete?: never;
         options?: never;
@@ -289,7 +323,7 @@ export type paths = {
         };
         /** @description Get a project lane by its short unique identifier. */
         get: operations["get_project_lane"];
-        /** @description Update a project lane by its short unique identifier. Only owner, admin, or projectManager can update. */
+        /** @description Update a project lane by its short unique identifier. Only owner, admin can update. */
         put: operations["update_project_lane"];
         post?: never;
         /** @description Delete a project lane by its short unique identifier. Only owner or admin can delete. Moves all notes to lane 0. Denies if only one lane exists. */
@@ -308,7 +342,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** @description Move a project lane to a new order. Only owner, admin, or projectManager can move. Uses transaction for atomic reordering. */
+        /** @description Move a project lane to a new order. Only owner, admin can move. Uses transaction for atomic reordering. */
         post: operations["move_project_lane"];
         delete?: never;
         options?: never;
@@ -325,7 +359,7 @@ export type paths = {
         };
         /** @description Get a project by its short unique identifier. */
         get: operations["get_project"];
-        /** @description Update a project by its short unique identifier. Only owner, admin, or projectManager can update. */
+        /** @description Update a project by its short unique identifier. Only owner, admin can update. */
         put: operations["update_project"];
         post?: never;
         /** @description Delete a project by its short unique identifier. Only owner or admin can delete. */
@@ -421,6 +455,46 @@ export type paths = {
          * @description Updates the current user's avatar URL.
          */
         patch: operations["update_avatar"];
+        trace?: never;
+    };
+    "/users/avatar/finish/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish avatar upload
+         * @description Mark avatar upload as complete and update user profile.
+         */
+        post: operations["finish_avatar_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/avatar/signed-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate signed URL for avatar upload
+         * @description Generate a signed URL for uploading user avatar image.
+         */
+        post: operations["generate_avatar_signed_upload_url"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/users/email": {
@@ -543,6 +617,26 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/users/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verify email address
+         * @description Verifies a user's email address using a JWT token sent via email.
+         */
+        get: operations["verify_email"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{id}": {
         parameters: {
             query?: never;
@@ -579,6 +673,23 @@ export type paths = {
         put?: never;
         /** @description Create a new workspace for the authenticated user. */
         post: operations["create_workspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Get all users in the current workspace. */
+        get: operations["get_workspace_users"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -647,6 +758,23 @@ export type components = {
             /** Format: uuid */
             user_id: string;
         };
+        AssignedUserResponse: {
+            /** Format: date-time */
+            assigned_at: string;
+            /** Format: uuid */
+            assigned_by: string;
+            avatar?: string | null;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        GenerateAvatarSignedUploadRequest: {
+            file_name: string;
+            /** Format: int64 */
+            file_size: number;
+            file_type: string;
+        };
         GenerateSignedUploadRequest: {
             file_name: string;
             /** Format: int64 */
@@ -710,6 +838,18 @@ export type components = {
         };
         /** @enum {string} */
         NotePriority: "lowest" | "lower" | "low" | "default" | "high" | "higher" | "highest";
+        NoteRelationResponse: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            note_id: string;
+            /** Format: uuid */
+            related_note_id: string;
+            related_note_title: string;
+            relation_type: string;
+        };
         NoteResponse: {
             completed: boolean;
             content: string;
@@ -720,12 +860,15 @@ export type components = {
             end_date?: string | null;
             /** Format: uuid */
             id: string;
+            labels: components["schemas"]["LabelResponse"][];
+            members: components["schemas"]["AssignedUserResponse"][];
             /** Format: int32 */
             note_order: number;
             note_type: components["schemas"]["NoteType"];
             priority: components["schemas"]["NotePriority"];
             /** Format: uuid */
             project_id?: string | null;
+            relationships: components["schemas"]["NoteRelationResponse"][];
             /** Format: date-time */
             start_date?: string | null;
             title: string;
@@ -742,7 +885,10 @@ export type components = {
             content_json?: unknown;
             /** Format: date-time */
             end_date?: string | null;
+            note_type?: null | components["schemas"]["NoteType"];
             priority?: null | components["schemas"]["NotePriority"];
+            /** Format: uuid */
+            project_id?: string | null;
             /** Format: date-time */
             start_date?: string | null;
         };
@@ -850,6 +996,7 @@ export type components = {
         RelationRequest: {
             /** Format: uuid */
             related_note_id: string;
+            relation_type: string;
         };
         SignedUploadUrlResponse: {
             headers: {
@@ -954,6 +1101,10 @@ export type components = {
             /** Format: date-time */
             updated_at: string;
         };
+        VerifyEmailResponse: {
+            message: string;
+            success: boolean;
+        };
         WorkspaceCreateRequest: {
             /** Format: uuid */
             id?: string | null;
@@ -972,6 +1123,14 @@ export type components = {
         WorkspaceUpdateRequest: {
             name?: string | null;
             settings?: unknown;
+        };
+        WorkspaceUserResponse: {
+            avatar?: string | null;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            roles: string[];
         };
     };
     responses: never;
@@ -1263,6 +1422,36 @@ export interface operations {
             };
         };
     };
+    list_assigned_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Note unique identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of assigned users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedUserResponse"][];
+                };
+            };
+            /** @description Note not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_note_media: {
         parameters: {
             query?: never;
@@ -1381,6 +1570,36 @@ export interface operations {
                 content?: never;
             };
             /** @description Note, project, or lane not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_relations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Note unique identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of note relations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteRelationResponse"][];
+                };
+            };
+            /** @description Note not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2072,6 +2291,67 @@ export interface operations {
             };
         };
     };
+    finish_avatar_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Media ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Avatar upload completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAvatarUpdateResponse"];
+                };
+            };
+            /** @description Media not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    generate_avatar_signed_upload_url: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateAvatarSignedUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed upload URL generated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedUploadUrlResponse"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     update_email: {
         parameters: {
             query?: never;
@@ -2213,6 +2493,50 @@ export interface operations {
             };
         };
     };
+    verify_email: {
+        parameters: {
+            query: {
+                /** @description JWT verification token */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email verified successfully */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailResponse"];
+                };
+            };
+            /** @description Invalid or expired token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description User not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     update_user: {
         parameters: {
             query?: never;
@@ -2301,6 +2625,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+        };
+    };
+    get_workspace_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of workspace users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceUserResponse"][];
                 };
             };
         };

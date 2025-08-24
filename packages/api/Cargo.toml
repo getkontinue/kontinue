@@ -1,7 +1,15 @@
 [package]
-name = "api"
+name = "kontinue-api"
 version = "0.1.0"
 edition = "2024"
+
+[[bin]]
+name = "api"
+path = "src/main.rs"
+
+[[bin]]
+name = "migrate"
+path = "src/bin/migrate.rs"
 
 [dependencies]
 axum = { version = "0.8.4", features = ["macros", "multipart"] }

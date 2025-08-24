@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
 
-import { useLocalSearchParams } from "expo-router"
+import { useGlobalSearchParams } from "expo-router"
 
 import { $api } from "@/api"
 import { notesParams } from "@/api/queries"
@@ -10,7 +10,7 @@ import { KText } from "@/components/ui"
 import type { Pagination } from "@/hooks/usePaginatedData"
 
 export default function ProjectHomeScreen() {
-  const { projectId } = useLocalSearchParams<{ projectId: string }>()
+  const { projectId } = useGlobalSearchParams<{ projectId: string }>()
   const [searchTerm, setSearchTerm] = useState("")
 
   const paginatedNoteQuery = $api.useInfiniteQuery("get", "/notes", notesParams(searchTerm, projectId), {

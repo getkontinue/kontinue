@@ -1,8 +1,17 @@
 import { useRef } from "react"
-import { Dimensions, type NativeScrollEvent, Platform, StyleSheet, View } from "react-native"
+import {
+  Dimensions,
+  FlatList,
+  type NativeScrollEvent,
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native"
 
-import { Link, router, useFocusEffect, useGlobalSearchParams, useLocalSearchParams } from "expo-router"
-import Animated, { useAnimatedRef } from "react-native-reanimated"
+import { router, useFocusEffect, useGlobalSearchParams } from "expo-router"
+import type Animated from "react-native-reanimated"
+import { useAnimatedRef } from "react-native-reanimated"
 import Sortable, { type SortableGridRenderItemInfo } from "react-native-sortables"
 
 import { $api } from "@/api"
@@ -45,10 +54,10 @@ type NoteListProps = {
   sortable?: boolean
 }
 
-export function NoteList({ paginatedQuery, searchTerm, setSearchTerm, sortable }: NoteListProps) {
+export function NoteList({ paginatedQuery, searchTerm, setSearchTerm }: NoteListProps) {
   const { noteId, projectId } = useGlobalSearchParams<{ noteId?: string; projectId?: string }>()
   const scrollInsets = usePlatformScrollInsets()
-  const scrollableRef = useAnimatedRef<Animated.ScrollView>()
+  const scrollableRef = useAnimatedRef<FlatList>()
   const scrollOffset = useRef(0)
 
   const notes = usePaginatedData(paginatedQuery, "notes")
@@ -66,10 +75,10 @@ export function NoteList({ paginatedQuery, searchTerm, setSearchTerm, sortable }
 
   const renderItem = ({ item }: SortableGridRenderItemInfo<components["schemas"]["NoteResponse"]>) => {
     return (
-      <Sortable.Touchable
-        onTap={() => {
+      <TouchableOpacity
+        onPress={() => {
           router.push(
-            { pathname: `/notes/${item.id}`, params: { projectId } },
+            { pathname: `/notes/[noteId]`, params: { noteId: item.id, projectId } },
             {
               relativeToDirectory: true,
               withAnchor: true,
@@ -78,17 +87,16 @@ export function NoteList({ paginatedQuery, searchTerm, setSearchTerm, sortable }
         }}
       >
         <NoteItem key={item.id} note={item} selected={noteId === item.id} />
-      </Sortable.Touchable>
+      </TouchableOpacity>
     )
   }
 
   useFocusEffect(() => {
     return () => {
       if (!scrollOffset.current) return
-      if (scrollOffset.current < 60) {
-        scrollableRef.current?.scrollTo({
-          x: 0,
-          y: 60,
+      if (scrollOffset.current < 70) {
+        scrollableRef.current?.scrollToOffset({
+          offset: 70,
           animated: true,
         })
       }
@@ -97,8 +105,23 @@ export function NoteList({ paginatedQuery, searchTerm, setSearchTerm, sortable }
 
   return (
     <View style={styles.noteContainer}>
-      <Animated.ScrollView
+      <FlatList
+        onScroll={(event) => {
+          scrollOffset.current = event.nativeEvent.contentOffset.y
+        }}
+        scrollEventThrottle={200}
         ref={scrollableRef}
+        ListHeaderComponent={
+          <View style={styles.searchContainer}>
+            <KInput
+              placeholder="Search notes..."
+              variant="soft"
+              value={searchTerm}
+              onChangeText={setSearchTerm}
+              style={styles.searchInput}
+            />
+          </View>
+        }
         contentContainerStyle={Platform.select({
           native: {
             minHeight: height,
@@ -121,61 +144,18 @@ export function NoteList({ paginatedQuery, searchTerm, setSearchTerm, sortable }
             },
           }),
         ]}
+        data={notes.data}
+        renderItem={renderItem}
         contentOffset={{
           x: 0,
-          y: 60,
+          y: 70,
         }}
-        onScroll={({ nativeEvent }) => {
-          scrollOffset.current = nativeEvent.contentOffset.y
-          if (isCloseToBottom(nativeEvent)) {
-            if (paginatedQuery.hasNextPage && !paginatedQuery.isFetchingNextPage) {
-              paginatedQuery.fetchNextPage()
-            }
+        onEndReached={() => {
+          if (paginatedQuery.hasNextPage && !paginatedQuery.isFetchingNextPage) {
+            paginatedQuery.fetchNextPage()
           }
         }}
-        scrollEventThrottle={400}
-      >
-        <View style={styles.searchContainer}>
-          <KInput
-            placeholder="Search notes..."
-            variant="soft"
-            value={searchTerm}
-            onChangeText={setSearchTerm}
-            style={styles.searchInput}
-          />
-        </View>
-        <Sortable.Grid
-          columns={1}
-          data={notes.data}
-          renderItem={renderItem}
-          onDragEnd={
-            searchTerm.length > 0
-              ? undefined
-              : (params) => {
-                  if (params.fromIndex === params.toIndex) return
-                  moveNoteMutation.mutate({
-                    params: { path: { id: params.key } },
-                    body: {
-                      to_index: params.toIndex,
-                      from_index: params.fromIndex,
-                    },
-                  })
-                }
-          }
-          dropAnimationDuration={250}
-          rowGap={1}
-          dragActivationDelay={searchTerm.length > 0 ? undefined : 125}
-          DropIndicatorComponent={CustomDropIndicator}
-          showDropIndicator={searchTerm.length === 0}
-          activeItemShadowOpacity={0.2}
-          inactiveItemOpacity={1}
-          activeItemScale={1}
-          enableActiveItemSnap={false}
-          dragActivationFailOffset={75}
-          scrollableRef={scrollableRef}
-          sortEnabled={sortable && !searchTerm.length}
-        />
-      </Animated.ScrollView>
+      />
     </View>
   )
 }

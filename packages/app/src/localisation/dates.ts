@@ -44,6 +44,10 @@ export function formatDate(date: Date | string, options: DateFormatOptions = {})
   return new Intl.DateTimeFormat(locale, intlOptions).format(dateObj)
 }
 
+export function formatDateTimeShort(date: Date | string, locale = getCurrentLocale()): string {
+  return formatDate(date, { locale, dateStyle: "short", timeStyle: "short" })
+}
+
 export function formatDateShort(date: Date | string, locale = getCurrentLocale()): string {
   return formatDate(date, { locale, dateStyle: "short" })
 }

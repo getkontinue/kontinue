@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   base: {
     borderRadius: 10,
     transitionDuration: "200ms",
-    transitionProperty: "all",
+    transitionProperty: ["opacity", "backgroundColor", "width", "height"],
     transitionTimingFunction: "ease-out",
   },
 })

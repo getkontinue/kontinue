@@ -11,7 +11,7 @@ import {
 
 import { Zoomable } from "@likashefqet/react-native-image-zoom"
 import { Image } from "expo-image"
-import { router, useLocalSearchParams } from "expo-router"
+import { router, useGlobalSearchParams } from "expo-router"
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react-native"
 import { FlatList } from "react-native-gesture-handler"
 
@@ -24,7 +24,7 @@ import { select } from "@/util/display"
 const { width, height } = Dimensions.get("window")
 
 export default function MediaFullscreenModal() {
-  const { noteId, mediaId } = useLocalSearchParams<{ noteId: string; mediaId: string }>()
+  const { noteId, mediaId } = useGlobalSearchParams<{ noteId: string; mediaId: string }>()
   const scrollInsets = usePlatformScrollInsets()
   const theme = useTheme()
   const flatListRef = useRef<FlatList>(null)

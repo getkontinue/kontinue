@@ -72,36 +72,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e16d2d3311acee920a9eb8d33b8cbc1787ce4a264e85f964c2404b969bdcd487"
 
 [[package]]
-name = "api"
-version = "0.1.0"
-dependencies = [
- "axum",
- "axum-client-ip",
- "axum-extra",
- "bcrypt",
- "blurhash",
- "chrono",
- "config",
- "cookie",
- "deadpool-postgres",
- "image",
- "jsonwebtoken",
- "postgres-types",
- "serde",
- "serde_json",
- "tokio",
- "tokio-cron-scheduler",
- "tokio-postgres",
- "tower-http",
- "tower-service",
- "tracing",
- "tracing-subscriber",
- "utoipa",
- "utoipa-axum",
- "uuid",
-]
-
-[[package]]
 name = "arbitrary"
 version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1237,6 +1207,36 @@ dependencies = [
  "serde",
  "serde_json",
  "simple_asn1",
+]
+
+[[package]]
+name = "kontinue-api"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "axum-client-ip",
+ "axum-extra",
+ "bcrypt",
+ "blurhash",
+ "chrono",
+ "config",
+ "cookie",
+ "deadpool-postgres",
+ "image",
+ "jsonwebtoken",
+ "postgres-types",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-cron-scheduler",
+ "tokio-postgres",
+ "tower-http",
+ "tower-service",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+ "utoipa-axum",
+ "uuid",
 ]
 
 [[package]]

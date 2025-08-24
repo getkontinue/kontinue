@@ -7,8 +7,39 @@ import { parseDate } from "@/localisation/dates"
 import { constants } from "@/theme/constants"
 
 import { KButton } from "./KButton"
-import { KModal } from "./KModal"
+import { KModal, useModal } from "./KModal"
 import { KText } from "./KText"
+
+type PickerModalProps = {
+  selectedDate: DateType
+  handleDateChange: (params: { date: DateType }) => void
+  handleConfirm: () => void
+}
+
+function PickerModal({ selectedDate, handleDateChange, handleConfirm }: PickerModalProps) {
+  const modal = useModal()
+  const defaultStyles = useDefaultStyles()
+
+  return (
+    <>
+      <DateTimePicker mode="single" timePicker date={selectedDate} onChange={handleDateChange} styles={defaultStyles} />
+      <View style={styles.buttonRow}>
+        <KButton onPress={() => modal.close()} variant="outline">
+          <KText>Cancel</KText>
+        </KButton>
+        <KButton
+          variant="soft"
+          onPress={() => {
+            handleConfirm?.()
+            modal.close()
+          }}
+        >
+          <KText>Confirm</KText>
+        </KButton>
+      </View>
+    </>
+  )
+}
 
 export interface KDatePickerProps {
   initialDate?: DateType
@@ -19,7 +50,6 @@ export interface KDatePickerProps {
 }
 
 export function KDatePicker({ initialDate, onChange, trigger, disabled = false }: KDatePickerProps) {
-  const defaultStyles = useDefaultStyles()
   const [selected, setSelected] = useState<DateType>(initialDate)
   const [isVisible, setIsVisible] = useState(false)
 
@@ -39,15 +69,7 @@ export function KDatePicker({ initialDate, onChange, trigger, disabled = false }
       onClose={() => setIsVisible(false)}
       open={isVisible}
     >
-      <DateTimePicker mode="single" date={selected} onChange={handleDateChange} styles={defaultStyles} />
-      <View style={styles.buttonRow}>
-        <KButton onPress={() => setIsVisible(false)} variant="outline">
-          <KText>Cancel</KText>
-        </KButton>
-        <KButton onPress={handleConfirm}>
-          <KText>Confirm</KText>
-        </KButton>
-      </View>
+      <PickerModal selectedDate={selected} handleDateChange={handleDateChange} handleConfirm={handleConfirm} />
     </KModal>
   )
 }

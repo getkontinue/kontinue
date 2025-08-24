@@ -27,6 +27,7 @@ import { mapItemIntoPaginatedList } from "@/util/array"
 import { getLayout } from "@/util/display"
 import { v4 } from "@/util/uuid"
 
+import { AvatarUpload } from "./AvatarUpload"
 import { DrawerItem } from "./DrawerItem"
 
 export function DrawerContent(props: DrawerContentComponentProps) {
@@ -74,6 +75,9 @@ export function DrawerContent(props: DrawerContentComponentProps) {
         project_id: payload.body.project_id || null,
         end_date: null,
         start_date: null,
+        labels: [],
+        members: [],
+        relationships: [],
       }
 
       $api.setInfiniteQueryData(notesOptions, mapItemIntoPaginatedList("notes", newNote, "id"))
@@ -83,6 +87,23 @@ export function DrawerContent(props: DrawerContentComponentProps) {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <DrawerContentScrollView {...props} style={{ flex: 1 }}>
+        {/* User Profile Section */}
+        <View style={styles.userSection}>
+          <View style={{ alignItems: "center" }}>
+            <AvatarUpload
+              currentAvatarUrl={me?.avatar}
+              size={60}
+              onAvatarUpdated={() => {
+                // Invalidate user queries to refresh avatar
+                $api.invalidateQueries({ queryKey: ["get", "/users/me"] })
+              }}
+            />
+          </View>
+          <KText style={[styles.userName, { color: theme.grayScale[11] }]}>{me?.name || "User"}</KText>
+          <KText style={[styles.userEmail, { color: theme.grayScale[9] }]}>{me?.email}</KText>
+        </View>
+        <View style={[styles.divider, { backgroundColor: theme.grayScale[4] }]} />
+
         <KButton
           onPress={() => {
             const newId = v4()
@@ -229,6 +250,26 @@ export function DrawerContent(props: DrawerContentComponentProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  userSection: {
+    paddingHorizontal: constants.spacing[4],
+    paddingVertical: constants.spacing[4],
+    alignItems: "center",
+    gap: constants.spacing[2],
+  },
+  userName: {
+    fontSize: constants.fontSizes[4],
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  userEmail: {
+    fontSize: constants.fontSizes[2],
+    textAlign: "center",
+  },
+  divider: {
+    height: 1,
+    marginHorizontal: constants.spacing[4],
+    marginVertical: constants.spacing[2],
   },
   footer: {
     borderTopWidth: 1,

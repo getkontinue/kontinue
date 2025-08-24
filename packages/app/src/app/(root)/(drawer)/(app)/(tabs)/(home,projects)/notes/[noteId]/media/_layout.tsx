@@ -1,6 +1,6 @@
 import { Alert, Dimensions, Platform, View } from "react-native"
 
-import { Link, router, Stack, useLocalSearchParams } from "expo-router"
+import { Link, router, Stack, useGlobalSearchParams } from "expo-router"
 import { EllipsisIcon, TrashIcon } from "lucide-react-native"
 
 import { $api } from "@/api"
@@ -16,7 +16,7 @@ type MediaRightHeaderProps = {
 }
 
 function MediaRightHeader({ mediaId }: MediaRightHeaderProps) {
-  const { noteId } = useLocalSearchParams<{ noteId: string }>()
+  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
 
   const noteMedia = $api.useQuery("get", "/notes/{id}/media", {
     params: { path: { id: noteId } },

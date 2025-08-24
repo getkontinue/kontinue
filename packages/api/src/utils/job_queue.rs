@@ -4,11 +4,13 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
-use tracing::{error, info, warn};
+use tracing::{error, info};
 use uuid::Uuid;
 
-use crate::schemas::{JobStatus, JobType, MediaJobData};
-use crate::utils::storage::StorageDriver;
+use crate::{
+    schemas::job_schema::{JobStatus, JobType, MediaJobData},
+    utils::storage::StorageDriver,
+};
 
 pub struct JobQueue {
     db_pool: Arc<Pool>,

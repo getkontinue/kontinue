@@ -1,11 +1,9 @@
 import React, { useState } from "react"
 import { Alert, ScrollView, StyleSheet, View } from "react-native"
 
-import * as ImagePicker from "expo-image-picker"
-import { UserIcon } from "lucide-react-native"
-
-import { MediaUpload } from "@/components/MediaUpload"
-import { KButton, KIcon, KInput, KLabel, KListItem, KListSection, KText } from "@/components/ui"
+import { $api } from "@/api"
+import { AvatarUpload } from "@/components/AvatarUpload"
+import { KButton, KInput, KListItem, KListSection, KText } from "@/components/ui"
 import { usePlatformScrollInsets } from "@/hooks/usePlatformScrollInsets"
 import { constants } from "@/theme/constants"
 import { useTheme } from "@/theme/useTheme"
@@ -20,17 +18,12 @@ export default function SettingsScreen() {
   const [confirmPassword, setConfirmPassword] = useState("")
   const [isUpdating, setIsUpdating] = useState(false)
 
-  const handleAvatarUpload = async (file: { uri: string; type: string; name: string; size: number }) => {
-    try {
-      setIsUpdating(true)
-      // TODO: Call API to upload avatar
-      console.log("Avatar upload:", file)
-      Alert.alert("Success", "Avatar updated successfully")
-    } catch (error) {
-      Alert.alert("Error", "Failed to update avatar")
-    } finally {
-      setIsUpdating(false)
-    }
+  // Get current user data
+  const userQuery = $api.useQuery("get", "/me")
+
+  const handleAvatarUpdated = (avatarUrl: string | null) => {
+    // Invalidate user query to refresh data
+    $api.invalidateQueries({ queryKey: ["get", "/me"] })
   }
 
   const handleEmailUpdate = async () => {
@@ -96,16 +89,16 @@ export default function SettingsScreen() {
         <KListSection title="Avatar">
           <KListItem>
             <View style={styles.avatarSection}>
-              <View style={[styles.avatarPlaceholder, { backgroundColor: theme.grayScaleAlpha[4] }]}>
-                <KIcon color={theme.grayScale[7]}>
-                  <UserIcon />
-                </KIcon>
+              <AvatarUpload
+                currentAvatarUrl={userQuery.data?.avatar}
+                onAvatarUpdated={handleAvatarUpdated}
+                size={80}
+              />
+              <View style={{ flex: 1, marginLeft: constants.spacing[3] }}>
+                <KText style={{ color: theme.grayScale[8] }}>
+                  Tap your avatar to change it. Images will be automatically resized and cropped to fit.
+                </KText>
               </View>
-              <MediaUpload onUpload={handleAvatarUpload}>
-                <KButton variant="soft" disabled={isUpdating}>
-                  <KText>Change Avatar</KText>
-                </KButton>
-              </MediaUpload>
             </View>
           </KListItem>
         </KListSection>
@@ -185,15 +178,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: constants.spacing[3],
     padding: constants.spacing[2],
-  },
-  avatarPlaceholder: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    justifyContent: "center",
-    alignItems: "center",
   },
   formSection: {
     flex: 1,

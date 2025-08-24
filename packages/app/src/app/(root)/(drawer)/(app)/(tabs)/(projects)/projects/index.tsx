@@ -7,11 +7,13 @@ import { $api } from "@/api"
 import type { components } from "@/api/openapi"
 import { Swatch } from "@/components/Swatch"
 import { KButton, KIcon, KModal, KText } from "@/components/ui"
+import { useModal } from "@/components/ui/KModal"
 import { usePlatformScrollInsets } from "@/hooks/usePlatformScrollInsets"
 import { constants, useTheme } from "@/theme"
 import { removeItemFromList } from "@/util/array"
 
 export default function ProjectsScreen() {
+  const modal = useModal()
   const theme = useTheme()
 
   const scrollInsets = usePlatformScrollInsets()
@@ -68,12 +70,11 @@ export default function ProjectsScreen() {
           description={`Are you sure you want to delete "${project.title}"? This action cannot be undone.`}
         >
           <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: constants.spacing[2] }}>
-            <KModal.CloseButton>
-              <KButton variant="outline">
-                <KText>Cancel</KText>
-              </KButton>
-            </KModal.CloseButton>
+            <KButton variant="outline" onPress={modal.close}>
+              <KText>Cancel</KText>
+            </KButton>
             <KButton
+              variant="soft"
               onPress={(e) => {
                 e.stopPropagation()
                 handleDeleteProject(project.id)

@@ -169,7 +169,6 @@ export function updateItemInPaginatedList<
     const pageIndex = newPages.pages.findIndex((page) =>
       page[pageKey].some((item: T) => item[key] !== undefined && item[key] === itemKeyValue),
     )
-    console.log(oldPages, newItem, key, pageIndex, pageKey)
 
     if (pageIndex !== -1) {
       newPages.pages = newPages.pages.map((page, i) => {
@@ -179,7 +178,6 @@ export function updateItemInPaginatedList<
           [pageKey]: newPages.pages[pageIndex][pageKey].map((item: T) => {
             if (item[key] !== undefined && item[key] === itemKeyValue) {
               if (options?.mergeExisting ?? true) {
-                console.log(333, item, newItem)
                 return { ...item, ...newItem }
               } else {
                 return newItem as T

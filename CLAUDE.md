@@ -79,7 +79,6 @@ src/
 ### Role-Based Access Control
 - **owner**: Full workspace access, can manage users and roles
 - **admin**: Can manage all resources except workspace itself, cannot change owner role
-- **projectManager**: Can manage projects, notes, labels but not users or roles
 - **member**: Can only manage assigned notes, view-only access to projects
 
 ### Database Relationships

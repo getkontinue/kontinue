@@ -11,7 +11,7 @@ import { KButton, KIcon, KInput, KModal, KText } from "@/components/ui"
 import { useMe } from "@/hooks/useMe"
 import { usePlatformScrollInsets } from "@/hooks/usePlatformScrollInsets"
 import { constants, useTheme } from "@/theme"
-import { mapItemIntoList } from "@/util/array"
+import { mapItemIntoList, updateItemInList } from "@/util/array"
 import { v4 } from "@/util/uuid"
 
 export default function WorkspacesScreen() {
@@ -61,10 +61,9 @@ export default function WorkspacesScreen() {
       const updatedWorkspace = {
         id: params.path.id,
         name: body.name || "",
-        updated_at: new Date().toISOString(),
       }
 
-      $api.setQueryData(workspaceOptions, mapItemIntoList(updatedWorkspace, "id"))
+      $api.setQueryData(workspaceOptions, updateItemInList(updatedWorkspace, "id"))
 
       setIsEditModalVisible(false)
       setEditingWorkspace(null)

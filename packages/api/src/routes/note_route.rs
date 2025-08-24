@@ -15,8 +15,12 @@ use uuid::Uuid;
 use crate::{
     SharedState,
     middlewares::{self, auth::SessionUser},
+    routes::workspace_route::LabelResponse,
     row_ext::RowExt,
-    schemas::{NoteMediaResponse, NotePriority, NoteType},
+    schemas::{
+        note_media_schema::NoteMediaResponse,
+        note_schema::{NotePriority, NoteType},
+    },
     utils::{
         errors::AppError, notifications::create_notification, storage::SignedUploadUrlResponse,
     },
@@ -31,10 +35,12 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
         .routes(routes!(delete_note))
         .routes(routes!(assign_note))
         .routes(routes!(unassign_note))
+        .routes(routes!(list_assigned_users))
         .routes(routes!(add_label))
         .routes(routes!(remove_label))
         .routes(routes!(add_relation))
         .routes(routes!(remove_relation))
+        .routes(routes!(list_relations))
         .routes(routes!(move_note))
         .routes(routes!(list_note_media))
         .routes(routes!(delete_note_media))
@@ -64,6 +70,9 @@ pub struct NoteResponse {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub project_id: Option<Uuid>,
+    pub relationships: Vec<NoteRelationResponse>,
+    pub members: Vec<AssignedUserResponse>,
+    pub labels: Vec<LabelResponse>,
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
@@ -160,8 +169,13 @@ async fn list_notes(
 
     let mut notes = Vec::with_capacity(rows.len());
     for row in rows {
+        let note_id: Uuid = row.get("id");
+        let relationships = get_note_relationships(&**db, note_id, user.wid).await?;
+        let members = get_note_members(&**db, note_id, user.wid).await?;
+        let labels = get_note_labels(&**db, note_id, user.wid).await?;
+
         notes.push(NoteResponse {
-            id: row.get("id"),
+            id: note_id,
             wid: user.wid,
             title: row.get("title"),
             note_type: row.get("note_type"),
@@ -175,6 +189,9 @@ async fn list_notes(
             created_at: row.get("created_at"),
             updated_at: row.get("updated_at"),
             project_id: row.get("project_id"),
+            relationships,
+            members,
+            labels,
         });
     }
     Ok(Json(PaginatedNoteResponse {
@@ -216,8 +233,13 @@ async fn get_note(
             AppError::InternalServerError("Failed to get note")
         })?;
 
+    let note_id = row.get("id");
+    let relationships = get_note_relationships(&**db, note_id, user.wid).await?;
+    let members = get_note_members(&**db, note_id, user.wid).await?;
+    let labels = get_note_labels(&**db, note_id, user.wid).await?;
+
     Ok(Json(NoteResponse {
-        id: row.get("id"),
+        id: note_id,
         wid: user.wid,
         title: row.get("title"),
         content: row.get("content"),
@@ -231,6 +253,9 @@ async fn get_note(
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
         project_id: row.get("project_id"),
+        relationships,
+        members,
+        labels,
     }))
 }
 
@@ -245,7 +270,7 @@ pub struct NoteCreateRequest {
     post,
     path = "/",
     tag = "Note",
-    description = "Create a new note. Only owner, admin, or projectManager can create.",
+    description = "Create a new note. Only owner and admin can create.",
     request_body = NoteCreateRequest,
     responses((status = 201, body = NoteResponse, description = "The created note"), (status = 403, description = "Insufficient permissions"))
 )]
@@ -258,10 +283,7 @@ async fn create_note(
 
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to create note",
@@ -399,6 +421,9 @@ async fn create_note(
         end_date: row.get("end_date"),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
+        relationships: vec![], // New note has no relationships yet
+        members: vec![],       // New note has no members yet
+        labels: vec![],        // New note has no labels yet
     }))
 }
 
@@ -408,15 +433,17 @@ pub struct NoteUpdateRequest {
     pub content_json: Option<serde_json::Value>,
     pub completed: Option<bool>,
     pub priority: Option<NotePriority>,
+    pub note_type: Option<NoteType>,
     pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
+    pub project_id: Option<Uuid>,
 }
 
 #[utoipa::path(
     put,
     path = "/{id}",
     tag = "Note",
-    description = "Update a note. Only owner, admin, projectManager, or assigned member can update.",
+    description = "Update a note. Supports changing project assignment with automatic reordering. Only owner, admin, or assigned member can update.",
     params(("id" = Uuid, Path, description = "Note short unique identifier")),
     request_body = NoteUpdateRequest,
     responses((status = 200, body = NoteResponse, description = "The updated note"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
@@ -427,7 +454,7 @@ async fn update_note(
     axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<NoteUpdateRequest>,
 ) -> Result<Json<NoteResponse>, AppError> {
-    let db = state.db.get().await.unwrap();
+    let mut db = state.db.get().await.unwrap();
     let roles = user.roles.get(&user.wid);
     let is_assigned: bool = db
         .query_opt(
@@ -441,10 +468,7 @@ async fn update_note(
         })?
         .is_some();
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         Some(roles) if roles.iter().any(|r| r == "member") && is_assigned => {}
         _ => {
             return Err(AppError::Forbidden(
@@ -491,6 +515,11 @@ async fn update_note(
         params.push(priority);
         idx += 1;
     }
+    if let Some(note_type) = &payload.note_type {
+        sets.push(format!("note_type = ${idx}"));
+        params.push(note_type);
+        idx += 1;
+    }
     if let Some(start_date) = &payload.start_date {
         sets.push(format!("start_date = ${idx}"));
         params.push(start_date);
@@ -501,52 +530,80 @@ async fn update_note(
         params.push(end_date);
         idx += 1;
     }
-    if sets.is_empty() {
+    if sets.is_empty() && payload.project_id.is_none() {
         return Err(AppError::BadRequest("No fields to update"));
     }
-    let set_clause = sets.join(", ");
-
-    let query = format!(
-        "UPDATE notes SET {}, updated_at = NOW() WHERE id = ${} AND wid = ${} RETURNING *",
-        set_clause,
-        idx,
-        idx + 1
-    );
-    params.push(&id);
-    params.push(&user.wid);
-    let _update_result = db.query_one(&query, &params).await.map_err(|e| {
-        tracing::error!("Failed to update note: {e}");
-        AppError::InternalServerError("Failed to update note")
+    let tx = db.transaction().await.map_err(|e| {
+        tracing::error!("Failed to start transaction: {e}");
+        AppError::InternalServerError("Failed to start transaction")
     })?;
 
-    // Check if workspace has orderToTopOnEdit setting enabled and content was updated
-    if payload.content.is_some() {
-        let workspace_settings_result = db
-            .query_opt(
-                "SELECT settings FROM workspaces WHERE id = $1",
-                &[&user.wid],
-            )
-            .await
-            .map_err(|e| {
-                tracing::error!("Failed to get workspace settings: {e}");
-                AppError::InternalServerError("Failed to get workspace settings")
-            })?;
+    let current_note = tx
+        .query_one(
+            "SELECT n.*, pn.project_id
+             FROM notes n
+             LEFT JOIN project_notes pn ON n.id = pn.note_id AND n.wid = pn.wid
+             WHERE n.id = $1 AND n.wid = $2",
+            &[&id, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get current note: {e}");
+            AppError::InternalServerError("Failed to get current note")
+        })?;
 
-        if let Some(settings_row) = workspace_settings_result {
-            if let Some(settings_value) =
-                settings_row.get::<_, Option<serde_json::Value>>("settings")
-            {
-                if let Some(settings_obj) = settings_value.as_object() {
-                    if let Some(notes_settings) =
-                        settings_obj.get("notes").and_then(|v| v.as_object())
+    let current_project_id: Option<Uuid> = current_note.get("project_id");
+
+    if !sets.is_empty() {
+        let set_clause = sets.join(", ");
+        let query = format!(
+            "UPDATE notes SET {}, updated_at = NOW() WHERE id = ${} AND wid = ${} RETURNING *",
+            set_clause,
+            idx,
+            idx + 1
+        );
+        params.push(&id);
+        params.push(&user.wid);
+        let _update_result = tx.query_one(&query, &params).await.map_err(|e| {
+            tracing::error!("Failed to update note: {e}");
+            AppError::InternalServerError("Failed to update note")
+        })?;
+    }
+
+    // Handle project changes only when project_id field is provided and different
+    if let Some(new_project_id) = payload.project_id {
+        if current_project_id != Some(new_project_id) {
+            if current_project_id.is_some() {
+                remove_note_from_project(&tx, id, &user.wid).await?;
+            }
+            add_note_to_project(&tx, id, new_project_id, &user.wid, &user.id).await?;
+        }
+    }
+
+    // Check if workspace has orderToTopOnEdit setting enabled and content was updated
+    let workspace_settings_result = tx
+        .query_opt(
+            "SELECT settings FROM workspaces WHERE id = $1",
+            &[&user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get workspace settings: {e}");
+            AppError::InternalServerError("Failed to get workspace settings")
+        })?;
+
+    if let Some(settings_row) = workspace_settings_result {
+        if let Some(settings_value) = settings_row.get::<_, Option<serde_json::Value>>("settings") {
+            if let Some(settings_obj) = settings_value.as_object() {
+                if let Some(notes_settings) = settings_obj.get("notes").and_then(|v| v.as_object())
+                {
+                    if let Some(order_to_top) = notes_settings
+                        .get("orderToTopOnEdit")
+                        .and_then(|v| v.as_bool())
                     {
-                        if let Some(order_to_top) = notes_settings
-                            .get("orderToTopOnEdit")
-                            .and_then(|v| v.as_bool())
-                        {
-                            if order_to_top {
-                                // Move note to position 0 and shift others down
-                                let _ = db.execute(
+                        if order_to_top {
+                            // Move note to position 0 and shift others down
+                            let _ = tx.execute(
                                     "UPDATE notes SET note_order = note_order + 1 WHERE wid = $1 AND note_order >= 0 AND id != $2",
                                     &[&user.wid, &id]
                                 ).await.map_err(|e| {
@@ -554,14 +611,16 @@ async fn update_note(
                                     // Don't fail the update if reordering fails
                                 });
 
-                                let _ = db.execute(
+                            let _ = tx
+                                .execute(
                                     "UPDATE notes SET note_order = 0 WHERE id = $1 AND wid = $2",
-                                    &[&id, &user.wid]
-                                ).await.map_err(|e| {
+                                    &[&id, &user.wid],
+                                )
+                                .await
+                                .map_err(|e| {
                                     tracing::error!("Failed to move note to top: {e}");
                                     // Don't fail the update if reordering fails
                                 });
-                            }
                         }
                     }
                 }
@@ -569,8 +628,17 @@ async fn update_note(
         }
     }
 
+    tx.commit().await.map_err(|e| {
+        tracing::error!("Failed to commit transaction: {e}");
+        AppError::InternalServerError("Failed to commit transaction")
+    })?;
+
     // Get the updated note with project information
-    let row = db
+    let row = state
+        .db
+        .get()
+        .await
+        .unwrap()
         .query_one(
             "SELECT n.*, pn.project_id
              FROM notes n
@@ -587,7 +655,11 @@ async fn update_note(
     // Create notifications if note was marked as completed
     if let Some(completed) = &payload.completed {
         if *completed {
-            let workspace_members = db
+            let workspace_members = state
+                .db
+                .get()
+                .await
+                .unwrap()
                 .query(
                     "SELECT DISTINCT u.id, u.name FROM users u
                      JOIN user_roles ur ON u.id = ur.user_id
@@ -637,6 +709,11 @@ async fn update_note(
         }
     }
 
+    let db_conn = state.db.get().await.unwrap();
+    let relationships = get_note_relationships(&**db_conn, id, user.wid).await?;
+    let members = get_note_members(&**db_conn, id, user.wid).await?;
+    let labels = get_note_labels(&**db_conn, id, user.wid).await?;
+
     Ok(Json(NoteResponse {
         id,
         wid: user.wid,
@@ -652,6 +729,9 @@ async fn update_note(
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
         project_id: row.get("project_id"),
+        relationships,
+        members,
+        labels,
     }))
 }
 
@@ -659,7 +739,7 @@ async fn update_note(
     delete,
     path = "/{id}",
     tag = "Note",
-    description = "Delete a note. Only owner, admin, or projectManager can delete.",
+    description = "Delete a note. Only owner, admin can delete.",
     params(("id" = Uuid, Path, description = "Note short unique identifier")),
     responses((status = 204, description = "Note deleted"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
 )]
@@ -671,10 +751,7 @@ async fn delete_note(
     let mut db = state.db.get().await.unwrap();
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to delete note",
@@ -688,7 +765,7 @@ async fn delete_note(
 
     let current_note = tx
         .query_opt(
-            "SELECT * FROM notes WHERE id = $1 AND wid = $2",
+            "SELECT * FROM notes LEFT JOIN project_notes ON notes.id = project_notes.note_id WHERE notes.id = $1 AND notes.wid = $2",
             &[&id, &user.wid],
         )
         .await
@@ -705,13 +782,13 @@ async fn delete_note(
     .await
     .ok();
     tx.execute(
-        "DELETE FROM note_label_relations WHERE note_id = $1 AND wid = $2",
+        "DELETE FROM note_labels WHERE note_id = $1 AND wid = $2",
         &[&id, &user.wid],
     )
     .await
     .ok();
     tx.execute(
-        "DELETE FROM note_note_relations WHERE (parent_note_id = $1 OR child_note_id = $1) AND wid = $2",
+        "DELETE FROM note_note_relations WHERE (note_id = $1 OR related_note_id = $1) AND wid = $2",
         &[&id, &user.wid],
     )
     .await
@@ -747,7 +824,7 @@ async fn delete_note(
         AppError::InternalServerError("Failed to update note order")
     })?;
 
-    if let Some(project_id) = current_note.optional_int("project_id").map_err(|e| {
+    if let Some(project_id) = current_note.optional_uuid("project_id").map_err(|e| {
         tracing::error!("Failed to get project ID: {e}");
         AppError::InternalServerError("Failed to get project ID")
     })? {
@@ -782,7 +859,7 @@ pub struct AssignNoteRequest {
     post,
     path = "/{id}/assign",
     tag = "Note",
-    description = "Assign a user to a note. Only owner, admin, or projectManager can assign.",
+    description = "Assign a user to a note. Only owner, admin can assign.",
     params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = AssignNoteRequest,
     responses((status = 200, description = "User assigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or user not found"))
@@ -797,10 +874,7 @@ async fn assign_note(
 
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to assign note",
@@ -809,20 +883,20 @@ async fn assign_note(
     }
     let exists = db
         .query_opt(
-            "SELECT 1 FROM users WHERE id = $1 AND wid = $2",
-            &[&id, &user.wid],
+            "SELECT * FROM users LEFT JOIN user_roles ON users.id = user_roles.user_id WHERE users.id = $1 AND user_roles.wid = $2",
+            &[&payload.user_id, &user.wid],
         )
         .await
         .map_err(|e| {
             tracing::error!("Failed to check user: {e}");
             AppError::InternalServerError("Failed to check user")
-        })?
-        .is_some();
-    if !exists {
+        })?;
+
+    if exists.is_none() {
         return Err(AppError::NotFound("User not found"));
     }
     db.execute(
-        "INSERT INTO note_user_assignments (note_id, user_id, wid, assigned_at, assigned_by) VALUES ($1, $2, $3, NOW(), $4) ON CONFLICT (note_id, user_id, wid) DO NOTHING",
+        "INSERT INTO note_user_assignments (note_id, user_id, wid, assigned_at, assigned_by) VALUES ($1, $2, $3, NOW(), $4)",
         &[&id, &payload.user_id, &user.wid, &user.id],
     )
     .await
@@ -837,7 +911,7 @@ async fn assign_note(
     post,
     path = "/{id}/unassign",
     tag = "Note",
-    description = "Unassign a user from a note. Only owner, admin, or projectManager can unassign.",
+    description = "Unassign a user from a note. Only owner, admin can unassign.",
     params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = AssignNoteRequest,
     responses((status = 200, description = "User unassigned"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or user not found"))
@@ -851,10 +925,7 @@ async fn unassign_note(
     let db = state.db.get().await.unwrap();
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to unassign note",
@@ -874,6 +945,69 @@ async fn unassign_note(
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct AssignedUserResponse {
+    pub id: Uuid,
+    pub name: String,
+    pub email: String,
+    pub avatar: Option<String>,
+    pub assigned_at: DateTime<Utc>,
+    pub assigned_by: Uuid,
+}
+
+#[utoipa::path(
+    get,
+    path = "/{id}/assigned-users",
+    tag = "Note",
+    description = "List all users assigned to a note.",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
+    responses((status = 200, body = [AssignedUserResponse], description = "List of assigned users"), (status = 404, description = "Note not found"))
+)]
+async fn list_assigned_users(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
+) -> Result<Json<Vec<AssignedUserResponse>>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Verify note exists
+    db.query_one(
+        "SELECT id FROM notes WHERE id = $1 AND wid = $2",
+        &[&id, &user.wid],
+    )
+    .await
+    .map_err(|_| AppError::NotFound("Note not found"))?;
+
+    let rows = db
+        .query(
+            "SELECT u.id, u.name, u.email, u.avatar, nua.assigned_at, nua.assigned_by
+             FROM note_user_assignments nua
+             JOIN users u ON u.id = nua.user_id
+             WHERE nua.note_id = $1 AND nua.wid = $2
+             ORDER BY nua.assigned_at ASC",
+            &[&id, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to list assigned users: {e}");
+            AppError::InternalServerError("Failed to list assigned users")
+        })?;
+
+    let mut assigned_users = Vec::new();
+    for row in rows {
+        assigned_users.push(AssignedUserResponse {
+            id: row.get("id"),
+            name: row.get("name"),
+            email: row.get("email"),
+            avatar: row.get("avatar"),
+            assigned_at: row.get("assigned_at"),
+            assigned_by: row.get("assigned_by"),
+        });
+    }
+
+    Ok(Json(assigned_users))
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct LabelRequest {
     pub label_id: String,
 }
@@ -882,7 +1016,7 @@ pub struct LabelRequest {
     post,
     path = "/{id}/add_label",
     tag = "Note",
-    description = "Add a label to a note. Only owner, admin, or projectManager can add.",
+    description = "Add a label to a note. Only owner, admin can add.",
     params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = LabelRequest,
     responses((status = 200, description = "Label added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or label not found"))
@@ -897,10 +1031,7 @@ async fn add_label(
 
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => return Err(AppError::Forbidden("Insufficient permissions to add label")),
     }
     let exists = db
@@ -920,7 +1051,7 @@ async fn add_label(
         ));
     }
     db.execute(
-        "INSERT INTO note_label_relations (note_id, label_id, wid) VALUES ($1, $2, $3) ON CONFLICT (note_id, label_id, wid) DO NOTHING",
+        "INSERT INTO note_labels (note_id, label_id, wid) VALUES ($1, $2, $3)",
         &[&id, &payload.label_id, &user.wid],
     )
     .await
@@ -935,7 +1066,7 @@ async fn add_label(
     post,
     path = "/{id}/remove_label",
     tag = "Note",
-    description = "Remove a label from a note. Only owner, admin, or projectManager can remove.",
+    description = "Remove a label from a note. Only owner, admin can remove.",
     params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = LabelRequest,
     responses((status = 200, description = "Label removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note or label not found"))
@@ -950,10 +1081,7 @@ async fn remove_label(
 
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to remove label",
@@ -961,7 +1089,7 @@ async fn remove_label(
         }
     }
     db.execute(
-        "DELETE FROM note_label_relations WHERE note_id = $1 AND label_id = $2 AND wid = $3",
+        "DELETE FROM note_labels WHERE note_id = $1 AND label_id = $2 AND wid = $3",
         &[&id, &payload.label_id, &user.wid],
     )
     .await
@@ -975,13 +1103,14 @@ async fn remove_label(
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct RelationRequest {
     pub related_note_id: Uuid,
+    pub relation_type: String,
 }
 
 #[utoipa::path(
     post,
     path = "/{id}/add_relation",
     tag = "Note",
-    description = "Add a subnote relation. Only owner, admin, or projectManager can add.",
+    description = "Add a note relation (related, blocking, parent). Only owner, admin can add.",
     params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = RelationRequest,
     responses((status = 200, description = "Relation added"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
@@ -996,10 +1125,7 @@ async fn add_relation(
 
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to add relation",
@@ -1007,8 +1133,8 @@ async fn add_relation(
         }
     }
     db.execute(
-        "INSERT INTO note_note_relations (parent_note_id, child_note_id, wid) VALUES ($1, $2, $3) ON CONFLICT (parent_note_id, child_note_id, wid) DO NOTHING",
-        &[&id, &payload.related_note_id, &user.wid],
+        "INSERT INTO note_note_relations (note_id, related_note_id, relation_type, wid) VALUES ($1, $2, $3, $4)",
+        &[&id, &payload.related_note_id, &payload.relation_type, &user.wid],
     )
     .await
     .map_err(|e| {
@@ -1022,7 +1148,7 @@ async fn add_relation(
     post,
     path = "/{id}/remove_relation",
     tag = "Note",
-    description = "Remove a subnote relation. Only owner, admin, or projectManager can remove.",
+    description = "Remove a note relation. Only owner, admin can remove.",
     params(("id" = Uuid, Path, description = "Note unique identifier")),
     request_body = RelationRequest,
     responses((status = 200, description = "Relation removed"), (status = 403, description = "Insufficient permissions"), (status = 404, description = "Note not found"))
@@ -1037,10 +1163,7 @@ async fn remove_relation(
 
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to remove relation",
@@ -1048,8 +1171,8 @@ async fn remove_relation(
         }
     }
     db.execute(
-        "DELETE FROM note_note_relations WHERE parent_note_id = $1 AND child_note_id = $2 AND wid = $3",
-        &[&id, &payload.related_note_id, &user.wid],
+        "DELETE FROM note_note_relations WHERE note_id = $1 AND related_note_id = $2 AND relation_type = $3 AND wid = $4",
+        &[&id, &payload.related_note_id, &payload.relation_type, &user.wid],
     )
     .await
     .map_err(|e| {
@@ -1057,6 +1180,207 @@ async fn remove_relation(
         AppError::InternalServerError("Failed to remove relation")
     })?;
     Ok(axum::http::StatusCode::OK)
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct NoteRelationResponse {
+    pub id: Uuid,
+    pub note_id: Uuid,
+    pub related_note_id: Uuid,
+    pub relation_type: String,
+    pub created_at: DateTime<Utc>,
+    pub related_note_title: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/{id}/relations",
+    tag = "Note",
+    description = "List all relations for a note (both outgoing and incoming).",
+    params(("id" = Uuid, Path, description = "Note unique identifier")),
+    responses((status = 200, body = [NoteRelationResponse], description = "List of note relations"), (status = 404, description = "Note not found"))
+)]
+async fn list_relations(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+    axum::extract::Path(id): axum::extract::Path<Uuid>,
+) -> Result<Json<Vec<NoteRelationResponse>>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Verify note exists
+    db.query_one(
+        "SELECT id FROM notes WHERE id = $1 AND wid = $2",
+        &[&id, &user.wid],
+    )
+    .await
+    .map_err(|_| AppError::NotFound("Note not found"))?;
+
+    // Get outgoing relations (where this note is the source)
+    let outgoing_relations = db
+        .query(
+            "SELECT r.id, r.note_id, r.related_note_id, r.relation_type, r.created_at, n.title as related_note_title
+             FROM note_note_relations r
+             JOIN notes n ON n.id = r.related_note_id AND n.wid = r.wid
+             WHERE r.note_id = $1 AND r.wid = $2",
+            &[&id, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get outgoing relations: {e}");
+            AppError::InternalServerError("Failed to get relations")
+        })?;
+
+    // Get incoming relations (where this note is the target)
+    let incoming_relations = db
+        .query(
+            "SELECT r.id, r.note_id, r.related_note_id, r.relation_type, r.created_at, n.title as related_note_title
+             FROM note_note_relations r
+             JOIN notes n ON n.id = r.note_id AND n.wid = r.wid
+             WHERE r.related_note_id = $1 AND r.wid = $2",
+            &[&id, &user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get incoming relations: {e}");
+            AppError::InternalServerError("Failed to get relations")
+        })?;
+
+    let mut relations = Vec::new();
+
+    // Add outgoing relations as-is
+    for row in outgoing_relations {
+        relations.push(NoteRelationResponse {
+            id: row.get("id"),
+            note_id: row.get("note_id"),
+            related_note_id: row.get("related_note_id"),
+            relation_type: row.get("relation_type"),
+            created_at: row.get("created_at"),
+            related_note_title: row.get("related_note_title"),
+        });
+    }
+
+    // Add incoming relations with swapped note IDs for consistent API response
+    for row in incoming_relations {
+        relations.push(NoteRelationResponse {
+            id: row.get("id"),
+            note_id: row.get("related_note_id"), // Swap so current note is always note_id
+            related_note_id: row.get("note_id"), // The other note becomes related_note_id
+            relation_type: row.get("relation_type"),
+            created_at: row.get("created_at"),
+            related_note_title: row.get("related_note_title"),
+        });
+    }
+
+    Ok(Json(relations))
+}
+
+async fn reorder_project_notes_after_removal(
+    tx: &tokio_postgres::Transaction<'_>,
+    _project_id: Uuid,
+    project_lane_id: Uuid,
+    removed_order: i32,
+    wid: &Uuid,
+) -> Result<(), AppError> {
+    tx.execute(
+        "UPDATE project_notes SET project_lane_order = project_lane_order - 1 WHERE project_lane_id = $1 AND wid = $2 AND project_lane_order > $3",
+        &[&project_lane_id, wid, &removed_order],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to reorder project notes after removal: {e}");
+        AppError::InternalServerError("Failed to reorder project notes")
+    })?;
+    Ok(())
+}
+
+async fn add_note_to_project(
+    tx: &tokio_postgres::Transaction<'_>,
+    note_id: Uuid,
+    project_id: Uuid,
+    wid: &Uuid,
+    user_id: &Uuid,
+) -> Result<(), AppError> {
+    let project_lane_id = tx
+        .query_one(
+            "SELECT id FROM project_lanes WHERE project_id = $1 AND wid = $2 AND lane_order = 0",
+            &[&project_id, wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get project lane: {e}");
+            AppError::InternalServerError("Failed to get project lane")
+        })?
+        .get_uuid("id")
+        .map_err(|e| {
+            tracing::error!("Failed to get project lane ID: {e}");
+            AppError::InternalServerError("Failed to get project lane ID")
+        })?;
+
+    tx.execute(
+        "UPDATE project_notes SET project_lane_order = project_lane_order + 1 WHERE project_lane_id = $1 AND wid = $2",
+        &[&project_lane_id, wid],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to update project note order: {e}");
+        AppError::InternalServerError("Failed to update project note order")
+    })?;
+
+    tx.execute(
+        "INSERT INTO project_notes (wid, project_id, note_id, project_lane_id, project_lane_order, assigned_at, assigned_by) VALUES ($1, $2, $3, $4, 0, NOW(), $5)",
+        &[wid, &project_id, &note_id, &project_lane_id, user_id],
+    )
+    .await
+    .map_err(|e| {
+        tracing::error!("Failed to create project_note relation: {e}");
+        AppError::InternalServerError("Failed to create project_note relation")
+    })?;
+
+    Ok(())
+}
+
+async fn remove_note_from_project(
+    tx: &tokio_postgres::Transaction<'_>,
+    note_id: Uuid,
+    wid: &Uuid,
+) -> Result<(), AppError> {
+    let project_note = tx
+        .query_opt(
+            "SELECT project_id, project_lane_id, project_lane_order FROM project_notes WHERE note_id = $1 AND wid = $2",
+            &[&note_id, wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get project note: {e}");
+            AppError::InternalServerError("Failed to get project note")
+        })?;
+
+    if let Some(row) = project_note {
+        let project_id: Uuid = row.get("project_id");
+        let project_lane_id: Uuid = row.get("project_lane_id");
+        let project_lane_order: i32 = row.get("project_lane_order");
+
+        tx.execute(
+            "DELETE FROM project_notes WHERE note_id = $1 AND wid = $2",
+            &[&note_id, wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to remove project note: {e}");
+            AppError::InternalServerError("Failed to remove project note")
+        })?;
+
+        reorder_project_notes_after_removal(
+            tx,
+            project_id,
+            project_lane_id,
+            project_lane_order,
+            wid,
+        )
+        .await?;
+    }
+
+    Ok(())
 }
 
 async fn ensure_note_order(
@@ -1099,6 +1423,148 @@ async fn ensure_note_order(
 pub struct MoveNoteRequest {
     pub to_index: i32,
     pub from_index: i32,
+}
+
+async fn get_note_relationships<T>(
+    db: &T,
+    note_id: Uuid,
+    wid: Uuid,
+) -> Result<Vec<NoteRelationResponse>, AppError>
+where
+    T: tokio_postgres::GenericClient,
+{
+    // Get outgoing relations (where this note is the source)
+    let outgoing_relations = db
+        .query(
+            "SELECT r.id, r.note_id, r.related_note_id, r.relation_type, r.created_at, n.title as related_note_title
+             FROM note_note_relations r
+             JOIN notes n ON n.id = r.related_note_id AND n.wid = r.wid
+             WHERE r.note_id = $1 AND r.wid = $2",
+            &[&note_id, &wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get outgoing relations: {e}");
+            AppError::InternalServerError("Failed to get relations")
+        })?;
+
+    // Get incoming relations (where this note is the target)
+    let incoming_relations = db
+        .query(
+            "SELECT r.id, r.note_id, r.related_note_id, r.relation_type, r.created_at, n.title as related_note_title
+             FROM note_note_relations r
+             JOIN notes n ON n.id = r.note_id AND n.wid = r.wid
+             WHERE r.related_note_id = $1 AND r.wid = $2",
+            &[&note_id, &wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get incoming relations: {e}");
+            AppError::InternalServerError("Failed to get relations")
+        })?;
+
+    let mut relations = Vec::new();
+
+    // Add outgoing relations as-is
+    for row in outgoing_relations {
+        relations.push(NoteRelationResponse {
+            id: row.get("id"),
+            note_id: row.get("note_id"),
+            related_note_id: row.get("related_note_id"),
+            relation_type: row.get("relation_type"),
+            created_at: row.get("created_at"),
+            related_note_title: row.get("related_note_title"),
+        });
+    }
+
+    // Add incoming relations with swapped note IDs for consistent API response
+    for row in incoming_relations {
+        relations.push(NoteRelationResponse {
+            id: row.get("id"),
+            note_id: row.get("related_note_id"), // Swap so current note is always note_id
+            related_note_id: row.get("note_id"), // The other note becomes related_note_id
+            relation_type: row.get("relation_type"),
+            created_at: row.get("created_at"),
+            related_note_title: row.get("related_note_title"),
+        });
+    }
+
+    Ok(relations)
+}
+
+async fn get_note_members<T>(
+    db: &T,
+    note_id: Uuid,
+    wid: Uuid,
+) -> Result<Vec<AssignedUserResponse>, AppError>
+where
+    T: tokio_postgres::GenericClient,
+{
+    let rows = db
+        .query(
+            "SELECT u.id, u.name, u.email, u.avatar, nua.assigned_at, nua.assigned_by
+             FROM note_user_assignments nua
+             JOIN users u ON u.id = nua.user_id
+             WHERE nua.note_id = $1 AND nua.wid = $2
+             ORDER BY nua.assigned_at ASC",
+            &[&note_id, &wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to list assigned users: {e}");
+            AppError::InternalServerError("Failed to list assigned users")
+        })?;
+
+    let mut assigned_users = Vec::new();
+    for row in rows {
+        assigned_users.push(AssignedUserResponse {
+            id: row.get("id"),
+            name: row.get("name"),
+            email: row.get("email"),
+            avatar: row.get("avatar"),
+            assigned_at: row.get("assigned_at"),
+            assigned_by: row.get("assigned_by"),
+        });
+    }
+
+    Ok(assigned_users)
+}
+
+async fn get_note_labels<T>(
+    db: &T,
+    note_id: Uuid,
+    wid: Uuid,
+) -> Result<Vec<LabelResponse>, AppError>
+where
+    T: tokio_postgres::GenericClient,
+{
+    let rows = db
+        .query(
+            "SELECT l.id, l.name, l.color, l.created_at, l.updated_at
+             FROM note_labels nlr
+             JOIN labels l ON l.id = nlr.label_id
+             WHERE nlr.note_id = $1 AND nlr.wid = $2
+             ORDER BY l.name ASC",
+            &[&note_id, &wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get note labels: {e}");
+            AppError::InternalServerError("Failed to get note labels")
+        })?;
+
+    let mut labels = Vec::new();
+    for row in rows {
+        labels.push(LabelResponse {
+            id: row.get("id"),
+            name: row.get("name"),
+            color: row.get("color"),
+            created_at: row.get("created_at"),
+            updated_at: row.get("updated_at"),
+        });
+    }
+
+    Ok(labels)
 }
 
 #[utoipa::path(

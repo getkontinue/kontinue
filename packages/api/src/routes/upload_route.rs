@@ -12,12 +12,12 @@ use crate::{
     SharedState,
     middlewares::auth::SessionUser,
     row_ext::RowExt,
-    schemas::NoteMediaResponse,
+    schemas::job_schema::JobType,
     utils::{errors::AppError, storage::UploadToken},
 };
 use crate::{
     middlewares,
-    schemas::{JobType, MediaJobData},
+    schemas::{job_schema::MediaJobData, note_media_schema::NoteMediaResponse},
 };
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;

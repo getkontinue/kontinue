@@ -7,7 +7,7 @@ pub struct UserRole {
     pub wid: Uuid,
     pub id: Uuid,
     pub user_id: Uuid,
-    pub role: String, // "owner", "admin", "projectManager", "member"
+    pub role: String, // "owner", "admin", "member"
     pub assigned_at: DateTime<Utc>,
 }
 

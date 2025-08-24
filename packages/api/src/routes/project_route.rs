@@ -94,7 +94,7 @@ async fn list_projects(
     post,
     path = "/",
     tag = "Project",
-    description = "Create a new project in a workspace. Only owner, admin, or projectManager can create. Automatically creates a default lane.",
+    description = "Create a new project in a workspace. Only owner, admin can create. Automatically creates a default lane.",
     request_body = ProjectCreateRequest,
     responses(
         (status = 201, body = ProjectResponse, description = "The created project"),
@@ -110,10 +110,7 @@ async fn create_project(
 
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to create project",
@@ -214,7 +211,7 @@ pub struct ProjectUpdateRequest {
     put,
     path = "/{id}",
     tag = "Project",
-    description = "Update a project by its short unique identifier. Only owner, admin, or projectManager can update.",
+    description = "Update a project by its short unique identifier. Only owner, admin can update.",
     params(("id" = Uuid, Path, description = "Project short unique identifier")),
     request_body = ProjectUpdateRequest,
     responses((status = 200, body = ProjectResponse, description = "The updated project"), (status = 403, description = "Insufficient permissions to update project"), (status = 400, description = "Invalid project id or no fields to update"))
@@ -236,10 +233,7 @@ async fn update_project(
     })?;
     let roles = user.roles.get(&wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to update project",
@@ -352,7 +346,7 @@ pub struct ProjectLaneCreateRequest {
     post,
     path = "/lanes",
     tag = "ProjectLane",
-    description = "Create a new project lane. Only owner, admin, or projectManager can create.",
+    description = "Create a new project lane. Only owner, admin can create.",
     request_body = ProjectLaneCreateRequest,
     responses((status = 201, body = ProjectLaneResponse, description = "The created project lane"), (status = 403, description = "Insufficient permissions"))
 )]
@@ -364,10 +358,7 @@ async fn create_project_lane(
     let db = state.db.get().await.unwrap();
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to create project lane",
@@ -460,7 +451,7 @@ pub struct ProjectLaneUpdateRequest {
     put,
     path = "/lanes/{id}",
     tag = "ProjectLane",
-    description = "Update a project lane by its short unique identifier. Only owner, admin, or projectManager can update.",
+    description = "Update a project lane by its short unique identifier. Only owner, admin can update.",
     params(("id" = Uuid, Path, description = "Project lane short unique identifier")),
     request_body = ProjectLaneUpdateRequest,
     responses((status = 200, body = ProjectLaneResponse, description = "The updated project lane"), (status = 403, description = "Insufficient permissions to update project lane"), (status = 400, description = "Invalid lane id or no fields to update"))
@@ -479,10 +470,7 @@ async fn update_project_lane(
         .map_err(|_| AppError::NotFound("Project lane not found"))?;
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to update project lane",
@@ -640,7 +628,7 @@ pub struct ProjectLaneMoveRequest {
     post,
     path = "/lanes/{id}/move",
     tag = "ProjectLane",
-    description = "Move a project lane to a new order. Only owner, admin, or projectManager can move. Uses transaction for atomic reordering.",
+    description = "Move a project lane to a new order. Only owner, admin can move. Uses transaction for atomic reordering.",
     params(("id" = Uuid, Path, description = "Project lane unique identifier")),
     request_body = ProjectLaneMoveRequest,
     responses((status = 200, body = ProjectLaneResponse, description = "The moved project lane"), (status = 403, description = "Insufficient permissions to move project lane"), (status = 400, description = "Invalid lane id or order"))
@@ -665,10 +653,7 @@ async fn move_project_lane(
     })?;
     let roles = user.roles.get(&user.wid);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to move project lane",

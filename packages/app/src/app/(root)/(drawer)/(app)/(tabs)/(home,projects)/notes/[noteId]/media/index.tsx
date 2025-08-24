@@ -1,9 +1,9 @@
 import { StyleSheet, TouchableOpacity, View } from "react-native"
 
+import { fetch } from "expo/fetch"
 import { Image } from "expo-image"
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator"
-import { router, useLocalSearchParams } from "expo-router"
-import { fetch } from "expo/fetch"
+import { router, useGlobalSearchParams } from "expo-router"
 import { PlusCircleIcon } from "lucide-react-native"
 
 import { $api, baseUrl } from "@/api"
@@ -24,7 +24,7 @@ const numColumns = select({ mobile: 3, desktop: 5 })
 export default function MediaScreen() {
   const theme = useTheme()
   const scrollInsets = usePlatformScrollInsets()
-  const { noteId } = useLocalSearchParams<{ noteId: string }>()
+  const { noteId } = useGlobalSearchParams<{ noteId: string }>()
 
   const noteMedia = $api.useQuery("get", "/notes/{id}/media", {
     params: { path: { id: noteId } },

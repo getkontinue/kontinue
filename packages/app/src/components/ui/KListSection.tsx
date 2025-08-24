@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexDirection: "column",
-    borderRadius: constants.spacing[2],
+    borderRadius: constants.radii[2],
     borderWidth: 1,
   },
 })

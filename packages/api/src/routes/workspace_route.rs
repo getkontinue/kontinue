@@ -28,6 +28,7 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
                 .routes(routes!(get_workspaces))
                 .routes(routes!(update_workspace))
                 .routes(routes!(delete_workspace))
+                .routes(routes!(get_workspace_users))
                 .routes(routes!(get_labels))
                 .routes(routes!(create_label))
                 .routes(routes!(update_label))
@@ -273,6 +274,59 @@ async fn delete_workspace(
 }
 
 #[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct WorkspaceUserResponse {
+    pub id: Uuid,
+    pub name: String,
+    pub email: String,
+    pub avatar: Option<String>,
+    pub roles: Vec<String>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/users",
+    tag = "Workspace",
+    description = "Get all users in the current workspace.",
+    responses((status = 200, body = [WorkspaceUserResponse], description = "List of workspace users"))
+)]
+async fn get_workspace_users(
+    Extension(user): Extension<SessionUser>,
+    State(state): State<SharedState>,
+) -> Result<Json<Vec<WorkspaceUserResponse>>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    let rows = db
+        .query(
+            "SELECT u.id, u.name, u.email, u.avatar, ARRAY_AGG(ur.role) as roles
+             FROM users u
+             JOIN user_roles ur ON u.id = ur.user_id
+             WHERE ur.wid = $1
+             GROUP BY u.id, u.name, u.email, u.avatar
+             ORDER BY u.name ASC",
+            &[&user.wid],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to get workspace users: {e}");
+            AppError::InternalServerError("Failed to get workspace users")
+        })?;
+
+    let mut users = Vec::new();
+    for row in rows {
+        let roles: Vec<String> = row.get("roles");
+        users.push(WorkspaceUserResponse {
+            id: row.get("id"),
+            name: row.get("name"),
+            email: row.get("email"),
+            avatar: row.get("avatar"),
+            roles,
+        });
+    }
+
+    Ok(Json(users))
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
 pub struct LabelResponse {
     pub id: Uuid,
     pub name: String,
@@ -358,10 +412,7 @@ async fn create_label(
 
     let roles = user.roles.get(&id);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to create label",
@@ -413,10 +464,7 @@ async fn update_label(
     let db = state.db.get().await.unwrap();
     let roles = user.roles.get(&id);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to update label",
@@ -481,10 +529,7 @@ async fn delete_label(
 
     let roles = user.roles.get(&id);
     match roles {
-        Some(roles)
-            if roles
-                .iter()
-                .any(|r| r == "owner" || r == "admin" || r == "projectManager") => {}
+        Some(roles) if roles.iter().any(|r| r == "owner" || r == "admin") => {}
         _ => {
             return Err(AppError::Forbidden(
                 "Insufficient permissions to delete label",

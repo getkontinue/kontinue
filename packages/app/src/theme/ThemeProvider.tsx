@@ -21,6 +21,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     background: resolvedColorScheme === "light" ? "#FFFFFF" : "#000000",
   }) as Theme
   themeColors.appearance = resolvedColorScheme ?? "light"
+  themeColors.destructive = "#de4139ff"
 
   return (
     <ThemeContext.Provider value={themeColors}>

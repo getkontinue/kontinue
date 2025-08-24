@@ -2,6 +2,7 @@ import { useState } from "react"
 import { type LayoutRectangle, Text } from "react-native"
 
 import { MaterialTopTabBar } from "@react-navigation/material-top-tabs"
+import { router, useLocalSearchParams, usePathname } from "expo-router"
 
 import { BlurBackgroundView } from "@/components/BlurBackgroundView"
 import { TopTabBarIndicator } from "@/components/TopTabBarIndicator"
@@ -15,6 +16,8 @@ export const unstable_settings = {
 
 export default function ProjectTabLayout() {
   const scrollInsets = usePlatformScrollInsets()
+  const { projectId } = useLocalSearchParams<{ projectId: string }>()
+  const pathname = usePathname()
 
   const [tabBarLabelFrames, setTabBarLabelFrames] = useState<Record<number, LayoutRectangle | null>>({})
 
@@ -47,6 +50,28 @@ export default function ProjectTabLayout() {
         return (
           <MaterialTopTabBar
             {...props}
+            jumpTo={(key) => {
+              const route = props.state.routes.find((route) => route.key === key)
+              if (!route) {
+                return
+              }
+
+              let nextPath = `/projects/[projectId]`
+              if (route.name !== "index") {
+                nextPath = `${nextPath}/${route.name}`
+              }
+              if (pathname === nextPath) {
+                return
+              }
+
+              router.push({
+                // @ts-ignore
+                pathname: nextPath,
+                params: {
+                  projectId,
+                },
+              })
+            }}
             // tabBarBackground is not an original prop of MaterialTopTabBar
             // The underlying TabBar is patched to add the ability to set a background
             // @ts-ignore

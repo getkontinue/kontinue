@@ -1,7 +1,25 @@
-use deadpool_postgres::{Object, Pool};
-use tracing::{error, info, warn};
+use deadpool_postgres::Pool;
+use tracing::{error, info};
 
-use crate::{schemas::*, utils::errors::AppError};
+use crate::{
+    schemas::{
+        job_schema::Job,
+        label_schema::Label,
+        note_media_schema::NoteMedia,
+        note_schema::Note,
+        notification_schema::Notification,
+        project_lane_schema::ProjectLane,
+        project_schema::Project,
+        relations::{
+            NoteLabel, NoteNoteRelation, NoteUserAssignment, ProjectNote, UserRole, UserSession,
+        },
+        user_avatar_schema::UserAvatar,
+        user_schema::User,
+        workspace_schema::Workspace,
+        *,
+    },
+    utils::migrations::MigrationRunner,
+};
 
 pub struct DatabaseManager {
     pool: Pool,
@@ -12,71 +30,50 @@ impl DatabaseManager {
         Self { pool }
     }
 
-    pub async fn initialize_database(
-        &self,
-        drop_all: bool,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        if drop_all {
-            info!("Dropping all database objects for clean initialization");
-            self.drop_all_objects().await?;
+    pub async fn initialize_database(&self) -> Result<(), Box<dyn std::error::Error>> {
+        let migration_runner = MigrationRunner::new(self.pool.clone(), None);
+
+        // Check if this is a fresh database (no migrations table or no applied migrations)
+        let current_version = migration_runner
+            .get_latest_migration_version()
+            .await
+            .unwrap_or(0);
+
+        if current_version == 0 {
+            info!("Fresh database detected, creating initial schema");
+            self.create_initial_schema().await?;
+            info!("Initial schema created successfully");
+        } else {
+            info!(
+                "Existing database detected (version {}), running migrations",
+                current_version
+            );
+            migration_runner.migrate_up(None).await?;
         }
 
-        self.create_enums().await?;
-        self.create_tables().await?;
-        // self.create_indices().await?;
+        // Verify schema is correct after initialization/migration
+        if !self.verify_schema().await? {
+            return Err("Database schema verification failed after initialization".into());
+        }
 
         info!("Database initialization completed successfully");
         Ok(())
     }
 
-    async fn drop_all_objects(&self) -> Result<(), Box<dyn std::error::Error>> {
+    async fn create_initial_schema(&self) -> Result<(), Box<dyn std::error::Error>> {
+        self.create_enums().await?;
+        self.create_tables().await?;
+        // self.create_indices().await?;
+
+        // Mark initial schema as version 1
+        let migration_runner = MigrationRunner::new(self.pool.clone(), None);
+        migration_runner.ensure_migration_table().await?;
+
         let client = self.pool.get().await?;
-
-        // Drop tables in reverse dependency order
-        let drop_order = vec![
-            "note_labels",
-            "project_notes",
-            "note_note_relations",
-            "user_roles",
-            "user_sessions",
-            "note_user_assignments",
-            "note_media",
-            "notifications",
-            "notes",
-            "users",
-            "project_lanes",
-            "projects",
-            "labels",
-            "jobs",
-            "workspaces",
-        ];
-
-        for table in drop_order {
-            if let Err(e) = client
-                .execute(&format!("DROP TABLE IF EXISTS {} CASCADE", table), &[])
-                .await
-            {
-                warn!("Failed to drop table {}: {}", table, e);
-            }
-        }
-
-        // Drop enums
-        let enums = vec![
-            "job_status",
-            "job_type",
-            "note_type",
-            "note_priority",
-            "media_status",
-        ];
-
-        for enum_name in enums {
-            if let Err(e) = client
-                .execute(&format!("DROP TYPE IF EXISTS {} CASCADE", enum_name), &[])
-                .await
-            {
-                warn!("Failed to drop enum {}: {}", enum_name, e);
-            }
-        }
+        client.execute(
+            "INSERT INTO schema_migrations (version, name) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+            &[&1, &"initial_schema".to_string()],
+        ).await?;
 
         Ok(())
     }
@@ -142,6 +139,7 @@ END $$;",
             ("workspaces", Workspace::table_definition()),
             ("jobs", Job::table_definition()),
             ("users", User::table_definition()),
+            ("user_avatars", UserAvatar::table_definition()),
             ("projects", Project::table_definition()),
             ("project_lanes", ProjectLane::table_definition()),
             ("labels", Label::table_definition()),
@@ -212,6 +210,7 @@ END $$;",
             "workspaces",
             "jobs",
             "users",
+            "user_avatars",
             "projects",
             "project_lanes",
             "labels",
@@ -268,52 +267,7 @@ END $$;",
         Ok(true)
     }
 
-    pub async fn get_migration_version(&self) -> Result<i32, Box<dyn std::error::Error>> {
-        let client = self.pool.get().await?;
-
-        // Create migrations table if it doesn't exist
-        client
-            .execute(
-                "CREATE TABLE IF NOT EXISTS schema_migrations (
-                version INTEGER PRIMARY KEY,
-                applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-            )",
-                &[],
-            )
-            .await?;
-
-        // Get the latest migration version
-        let rows = client
-            .query(
-                "SELECT COALESCE(MAX(version), 0) FROM schema_migrations",
-                &[],
-            )
-            .await?;
-
-        let version: i32 = rows[0].get(0);
-        Ok(version)
-    }
-
-    pub async fn apply_migration(
-        &self,
-        version: i32,
-        sql: &str,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let mut client = self.pool.get().await?;
-
-        // Execute migration in a transaction
-        let tx = client.transaction().await?;
-
-        tx.execute(sql, &[]).await?;
-        tx.execute(
-            "INSERT INTO schema_migrations (version) VALUES ($1)",
-            &[&version],
-        )
-        .await?;
-
-        tx.commit().await?;
-
-        info!("Applied migration version {}", version);
-        Ok(())
+    pub fn get_migration_runner(&self) -> MigrationRunner {
+        MigrationRunner::new(self.pool.clone(), None)
     }
 }

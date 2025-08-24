@@ -60,9 +60,9 @@ export function Toolbar({ editorState, onAction }: ToolbarProps) {
           paddingHorizontal: 8,
           bottom:
             keyboardState.state.value === 1 || keyboardState.state.value === 3
-              ? keyboardState.height.value + 25 - 25 / Math.min(1, keyboardState.height.value / 350)
+              ? (safeAreaInsets.bottom + keyboardState.height.value + 8) / Math.min(1, keyboardState.height.value / 200)
               : keyboardState.state.value === 2
-                ? keyboardState.height.value
+                ? safeAreaInsets.bottom + keyboardState.height.value + 8
                 : safeAreaInsets.bottom,
           opacity:
             keyboardState.state.value === 0 || keyboardState.state.value === 3 || keyboardState.state.value === 4

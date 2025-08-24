@@ -11,7 +11,7 @@ export const iconSizes = {
   regular: constants.spacing[6],
   slot: constants.spacing[5],
   "slot-slot": constants.spacing[4],
-}
+} as const
 
 export type IconProps = {
   size?: keyof typeof iconSizes

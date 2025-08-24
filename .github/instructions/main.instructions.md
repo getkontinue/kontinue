@@ -132,7 +132,6 @@ To ensure proper access control, the API uses a role-based access control system
 The value for `role` is a string, one of the following:
 * owner: Full access to all resources, can manage every entity within their workspace and change other users role permissions for this workspace.
 * admin: Can manage all resources, except updating or deleting the workspace itself. Cannot change the owner role.
-* projectManager: Can create, update, and delete resources such as projects, notes, labels, etc within the workspace, but cannot manage users or change roles.
 * member: Can create, update and delete notes they are assigned to, but cannot manage projects, labels, or other users. Members can only view projects and notes.
 
 ## Coding guidelines

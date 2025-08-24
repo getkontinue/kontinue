@@ -26,6 +26,8 @@ function CreateNoteButton({ children, onPress, href, ...props }: BottomTabBarBut
   const newId = v4()
   const { projectId } = useGlobalSearchParams<{ projectId: string }>()
 
+  const { me } = useMe()
+
   const createNoteMutation = $api.useMutation("post", "/notes", {
     onMutate: (payload) => {
       const newNote: components["schemas"]["NoteResponse"] = {

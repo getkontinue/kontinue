@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Alert, ScrollView, StyleSheet, View } from "react-native"
 
-import { useLocalSearchParams, useRouter } from "expo-router"
+import { useGlobalSearchParams, useRouter } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { $api } from "@/api"
@@ -14,7 +14,7 @@ export default function WorkspaceSettingsScreen() {
   const router = useRouter()
   const safeAreaInsets = useSafeAreaInsets()
   const scrollInsets = usePlatformScrollInsets()
-  const { workspaceId } = useLocalSearchParams<{ workspaceId: string }>()
+  const { workspaceId } = useGlobalSearchParams<{ workspaceId: string }>()
 
   const [settings, setSettings] = useState({
     notes: {

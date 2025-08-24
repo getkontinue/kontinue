@@ -69,9 +69,10 @@ export interface KLabelProps {
   variant?: Variant
   size?: "regular" | "slot" | "slot-slot"
   style?: ViewStyle
+  icon?: boolean
 }
 
-function LabelBase({ children, variant = "outline", size = "regular", style, onPress }: KLabelProps) {
+function LabelBase({ children, variant = "outline", size = "regular", style, onPress, icon }: KLabelProps) {
   const theme = useTheme()
   const v = getVariants(variant, theme)
 
@@ -87,19 +88,25 @@ function LabelBase({ children, variant = "outline", size = "regular", style, onP
         return {
           height: constants.spacing[5],
           paddingVertical: constants.spacing[1],
-          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[1] : constants.spacing[0],
-          paddingRight:
-            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[1] : constants.spacing[0],
+          paddingLeft: icon ? 0 : slotIndex === 0 || slotIndex === -1 ? constants.spacing[1] : constants.spacing[0],
+          paddingRight: icon
+            ? 0
+            : slotIndex === childArray.length - 1 || slotIndex === -1
+              ? constants.spacing[1]
+              : constants.spacing[0],
           borderRadius: 16,
         }
       case "slot":
         return {
           height: constants.spacing[6],
           paddingVertical: constants.spacing[1],
-          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[2],
-          paddingRight:
-            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[2],
-          minWidth: 45,
+          paddingLeft: icon ? 0 : slotIndex === 0 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[2],
+          paddingRight: icon
+            ? 0
+            : slotIndex === childArray.length - 1 || slotIndex === -1
+              ? constants.spacing[3]
+              : constants.spacing[2],
+          minWidth: icon ? 0 : 45,
           borderRadius: 16,
         }
       case "regular":
@@ -107,23 +114,22 @@ function LabelBase({ children, variant = "outline", size = "regular", style, onP
         return {
           height: constants.spacing[7],
           paddingVertical: constants.spacing[1],
-          paddingLeft: slotIndex === 0 || slotIndex === -1 ? constants.spacing[4] : constants.spacing[2],
-          paddingRight:
-            slotIndex === childArray.length - 1 || slotIndex === -1 ? constants.spacing[3] : constants.spacing[4],
-          minWidth: 45,
+          paddingLeft: icon ? 0 : slotIndex === 0 || slotIndex === -1 ? constants.spacing[4] : constants.spacing[2],
+          paddingRight: icon
+            ? 0
+            : slotIndex === childArray.length - 1 || slotIndex === -1
+              ? constants.spacing[3]
+              : constants.spacing[4],
+          minWidth: icon ? 0 : 45,
           borderRadius: 24,
         }
     }
-  }, [size, slotIndex, childArray.length])
-
-  const dynamic = {
-    ...sizeStyles,
-  }
+  }, [size, slotIndex, childArray.length, icon])
 
   const renderableLabel = <View />
 
   let labelView = (
-    <Animated.View style={[styles.base, v.view, dynamic]}>
+    <Animated.View style={[styles.base, v.view, sizeStyles]}>
       <TextContext.Provider
         value={{
           style: StyleSheet.flatten([styles.text, v.text]),
@@ -170,13 +176,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "flex-start", // Don't stretch to full width
-    transitionProperty: "all",
+    transitionProperty: ["backgroundColor"],
     transitionDuration: "200ms",
     transitionTimingFunction: "ease-out",
   },
   text: {
     fontSize: constants.fontSizes[2],
-    fontWeight: constants.fontWeights.medium,
+    // fontWeight: constants.fontWeights.medium,
     lineHeight: constants.lineHeights[2],
     letterSpacing: constants.letterSpacings[2],
   },

@@ -17,7 +17,9 @@ use utoipa::openapi::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 
 pub mod ext;
+pub mod state;
 pub use ext::*;
+pub use state::*;
 mod middlewares;
 mod routes;
 mod schemas;
@@ -35,14 +37,6 @@ impl std::fmt::Display for IDError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Invalid ID format")
     }
-}
-
-#[derive(Clone)]
-pub struct SharedState {
-    db: Arc<Pool>,
-    settings: Arc<Config>,
-    storage: Arc<StorageDriver>,
-    job_queue: Arc<JobQueue>,
 }
 
 #[tokio::main]
@@ -89,15 +83,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mgr = Manager::from_config(pg_config, NoTls, mgr_config);
     let pool = Pool::builder(mgr).max_size(16).build().unwrap();
 
-    // Initialize database schema
+    // Initialize database schema with migrations
     let db_manager = DatabaseManager::new(pool.clone());
-    let drop_tables = settings.get_bool("debug.__CLEAR_DATABASE").unwrap_or(false);
-    db_manager.initialize_database(drop_tables).await?;
-
-    // Verify schema is correct
-    if !db_manager.verify_schema().await? {
-        return Err("Database schema verification failed".into());
-    }
+    db_manager.initialize_database().await?;
 
     let server_host = settings
         .get_string("server.host")

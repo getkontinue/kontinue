@@ -1,6 +1,6 @@
 use axum::{
     Extension, Json,
-    extract::{Query, State},
+    extract::{Path, Query, State},
     middleware::from_fn_with_state,
 };
 use axum_client_ip::ClientIp;
@@ -9,13 +9,14 @@ use cookie::{Cookie, SameSite, time::Duration};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::{
-    SharedState,
     middlewares::{self, auth::OptWidSessionUser},
+    state::SharedState,
     utils::{
         errors::AppError,
         tokens::{TokenClaims, generate_email_verification_token, verify_email_verification_token},
@@ -33,6 +34,8 @@ pub fn get_routes(state: &SharedState) -> OpenApiRouter<SharedState> {
                 .routes(routes!(update_email))
                 .routes(routes!(update_password))
                 .routes(routes!(update_avatar))
+                .routes(routes!(generate_avatar_signed_upload_url))
+                .routes(routes!(finish_avatar_upload))
                 .routes(routes!(delete_user))
                 .routes(routes!(signout_user))
                 .route_layer(from_fn_with_state(state.clone(), middlewares::auth_opt_wid)),
@@ -851,5 +854,154 @@ async fn verify_email(
     Ok(Json(VerifyEmailResponse {
         message: "Email verified successfully".to_string(),
         success: true,
+    }))
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct GenerateAvatarSignedUploadRequest {
+    pub file_name: String,
+    pub file_type: String,
+    pub file_size: i64,
+}
+
+#[derive(utoipa::ToSchema, Serialize, Deserialize)]
+pub struct SignedUploadUrlResponse {
+    pub media_id: Uuid,
+    pub upload_url: String,
+    pub method: String,
+    pub headers: HashMap<String, String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/avatar/signed-upload",
+    summary = "Generate signed URL for avatar upload",
+    description = "Generate a signed URL for uploading user avatar image.",
+    request_body = GenerateAvatarSignedUploadRequest,
+    responses(
+        (status = 200, body = SignedUploadUrlResponse, description = "Signed upload URL generated"),
+        (status = 400, description = "Invalid request")
+    )
+)]
+async fn generate_avatar_signed_upload_url(
+    Extension(user): Extension<OptWidSessionUser>,
+    State(state): State<SharedState>,
+    Json(payload): Json<GenerateAvatarSignedUploadRequest>,
+) -> Result<Json<SignedUploadUrlResponse>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Only allow image files for avatars
+    if !payload.file_type.starts_with("image/") {
+        return Err(AppError::BadRequest(
+            "Only image files are allowed for avatars",
+        ));
+    }
+
+    // Generate unique filename to avoid conflicts
+    let unique_id = Uuid::new_v4();
+    let normalised_file_name = payload
+        .file_name
+        .replace(|c: char| !c.is_alphanumeric() && c != '.', "_");
+    let unique_filename = format!("{unique_id}_{normalised_file_name}");
+    let file_key = std::path::Path::new("users")
+        .join(user.id.to_string())
+        .join("avatars")
+        .join(unique_filename);
+
+    // Create media record for the avatar in the database using a simple table
+    let row = db
+        .query_one(
+            "INSERT INTO user_avatars
+               (id, user_id, file_name, file_type, file_size, file_path, status, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, 'uploading', NOW(), NOW())
+               RETURNING id",
+            &[
+                &unique_id,
+                &user.id,
+                &normalised_file_name,
+                &payload.file_type,
+                &payload.file_size,
+                &file_key.to_string_lossy().to_string(),
+            ],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to save avatar record: {}", e);
+            AppError::InternalServerError("Failed to save avatar record")
+        })?;
+
+    // Generate signed upload URL using storage driver
+    let signed_url = state
+        .storage
+        .generate_signed_upload_url(
+            &std::path::PathBuf::from(&file_key),
+            &payload.file_type,
+            &state.settings,
+        )
+        .map_err(|e| {
+            tracing::error!("Failed to generate signed upload URL: {:?}", e);
+            AppError::InternalServerError("Failed to generate signed upload URL")
+        })?;
+
+    let mut headers = HashMap::new();
+    headers.insert("Content-Type".to_string(), payload.file_type.to_string());
+
+    Ok(Json(SignedUploadUrlResponse {
+        media_id: row.get("id"),
+        upload_url: signed_url,
+        method: "PUT".to_string(),
+        headers,
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/avatar/finish/{id}",
+    summary = "Finish avatar upload",
+    description = "Mark avatar upload as complete and update user profile.",
+    params(("id" = Uuid, Path, description = "Media ID")),
+    responses(
+        (status = 200, body = UserAvatarUpdateResponse, description = "Avatar upload completed"),
+        (status = 404, description = "Media not found")
+    )
+)]
+async fn finish_avatar_upload(
+    Extension(user): Extension<OptWidSessionUser>,
+    State(state): State<SharedState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<UserAvatarUpdateResponse>, AppError> {
+    let db = state.db.get().await.unwrap();
+
+    // Get the uploaded avatar record
+    let row = db
+        .query_one(
+            "UPDATE user_avatars SET status = 'completed' WHERE id = $1 AND user_id = $2 RETURNING file_path",
+            &[&id, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to update avatar status: {:?}", e);
+            AppError::NotFound("Avatar upload not found")
+        })?;
+
+    let file_path: String = row.get("file_path");
+    let avatar_url = format!("/uploads/download/{}", file_path);
+
+    // Update user's avatar URL
+    let updated = db
+        .query_one(
+            "UPDATE users SET avatar = $1, updated_at = NOW() WHERE id = $2 RETURNING id, avatar, updated_at",
+            &[&avatar_url, &user.id],
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to update user avatar: {e}");
+            AppError::InternalServerError("Failed to update user avatar")
+        })?;
+
+    Ok(Json(UserAvatarUpdateResponse {
+        id: user.id,
+        avatar: updated.get("avatar"),
+        updated_at: updated.get("updated_at"),
     }))
 }
